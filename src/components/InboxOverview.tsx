@@ -1,23 +1,15 @@
 import { useState } from 'react';
-import {
-  AlertCircle,
-  ArrowLeft,
-  Calendar,
-  Clock,
-  ExternalLink,
-  Folder,
-  Globe,
-  Loader2,
-  RefreshCw,
-} from 'lucide-react';
+import { ArrowLeft, Clock, Folder } from 'lucide-react';
 import { isWithinNextThreeCalendarDays } from '../lib/dates';
 import type { Artifact, Topic } from '../types';
+import { ArtifactCard } from './ArtifactCard';
 
 interface InboxOverviewProps {
   artifacts: Artifact[];
   topics: Topic[];
   onBackToCapture: () => void;
   onRetryAi: (artifactId: string) => Promise<void>;
+  onEditArtifact: (artifact: Artifact) => void;
 }
 
 type SelectedView =
@@ -25,28 +17,12 @@ type SelectedView =
   | { kind: 'time_sensitive' }
   | { kind: 'topic'; topicId: string };
 
-function Favicon({ src }: { src: string | null }) {
-  const [failed, setFailed] = useState(false);
-
-  if (!src || failed) {
-    return <Globe className="h-4 w-4 shrink-0 text-slate-400" />;
-  }
-
-  return (
-    <img
-      src={src}
-      alt=""
-      className="h-4 w-4 shrink-0 rounded-xs object-contain"
-      onError={() => setFailed(true)}
-    />
-  );
-}
-
 export function InboxOverview({
   artifacts,
   topics,
   onBackToCapture,
   onRetryAi,
+  onEditArtifact,
 }: InboxOverviewProps) {
   const [selected, setSelected] = useState<SelectedView>({ kind: 'overview' });
 
@@ -151,6 +127,8 @@ export function InboxOverview({
             : a.topic_id === selected.topicId
         );
 
+  const topicMap = new Map(topics.map((t) => [t.id, t.name]));
+
   return (
     <main className="space-y-4">
       <div className="flex items-center justify-between">
@@ -184,96 +162,19 @@ export function InboxOverview({
       ) : (
         <div className="space-y-3">
           {visibleItems.map((item) => (
-            <article
+            <ArtifactCard
               key={item.id}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center gap-2 text-sm font-medium text-slate-900 hover:underline"
-                  >
-                    <Favicon src={item.favicon_url} />
-                    <span className="truncate">{item.page_title || item.url}</span>
-                    <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                  </a>
-
-                  {item.action_item && (
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-700">
-                      {item.action_item}
-                    </p>
-                  )}
-
-                  {item.note && (
-                    <p className="mt-1 text-xs text-slate-500">Note: {item.note}</p>
-                  )}
-                </div>
-
-                {item.ai_status === 'pending' && (
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                      Organizing...
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void onRetryAi(item.id)}
-                      title="Run AI organization now"
-                      className="rounded-full border border-slate-200 bg-white p-1 text-slate-500 hover:bg-slate-50 hover:text-slate-800"
-                    >
-                      <RefreshCw className="h-3 w-3" />
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {item.ai_status === 'parse_failed' && (
-                <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-700">
-                  <span className="inline-flex items-center gap-1.5 font-medium">
-                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                    AI unable to parse link
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void onRetryAi(item.id)}
-                    className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[11px] font-medium text-red-700 ring-1 ring-red-200 hover:bg-red-100/50"
-                  >
-                    <RefreshCw className="h-3 w-3" />
-                    Retry
-                  </button>
-                </div>
-              )}
-
-              {item.ai_status === 'rate_limited' && (
-                <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
-                  <span className="inline-flex items-center gap-1.5 font-medium">
-                    <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                    Rate limit reached, retry
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void onRetryAi(item.id)}
-                    className="inline-flex items-center gap-1 rounded-md bg-amber-900 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-amber-800"
-                  >
-                    <RefreshCw className="h-3 w-3" />
-                    Retry
-                  </button>
-                </div>
-              )}
-
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-                <span className="truncate">{item.url}</span>
-                {item.deadline && (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
-                    <Calendar className="h-3 w-3" />
-                    Due {new Date(item.deadline).toLocaleDateString()}
-                  </span>
-                )}
-              </div>
-            </article>
+              artifact={item}
+              topicName={
+                selected.kind === 'time_sensitive'
+                  ? item.topic_id
+                    ? topicMap.get(item.topic_id) ?? 'Uncategorized'
+                    : 'Uncategorized'
+                  : undefined
+              }
+              onEdit={onEditArtifact}
+              onRetryAi={onRetryAi}
+            />
           ))}
         </div>
       )}

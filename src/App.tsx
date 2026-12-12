@@ -1,12 +1,24 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { Inbox, Loader2, LogOut } from 'lucide-react';
+import {
+  Archive,
+  FolderCog,
+  Inbox,
+  Loader2,
+  LogOut,
+  Menu,
+} from 'lucide-react';
 import { supabase } from './lib/supabase';
 import type { Artifact, Topic, UserProfile } from './types';
 import { AuthScreen } from './components/AuthScreen';
 import { OnboardingTopicsScreen } from './components/OnboardingTopicsScreen';
 import { CaptureLanding } from './components/CaptureLanding';
 import { InboxOverview } from './components/InboxOverview';
+import { EditArtifactModal } from './components/EditArtifactModal';
+import { TopicManager } from './components/TopicManager';
+import { ArchiveView } from './components/ArchiveView';
+
+type AppView = 'capture' | 'inbox' | 'topics' | 'archive';
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -15,9 +27,13 @@ export function App() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [artifacts, setArtifacts] = useState<Artifact[]>([]);
-  const [view, setView] = useState<'capture' | 'inbox'>('capture');
+  const [view, setView] = useState<AppView>('capture');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [editingArtifact, setEditingArtifact] = useState<Artifact | null>(null);
   const [loadingUserState, setLoadingUserState] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -40,6 +56,18 @@ export function App() {
       subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    if (menuOpen) {
+      document.addEventListener('mousedown', handleOutsideClick);
+    }
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [menuOpen]);
 
   const loadUserState = useCallback(async (userId: string) => {
     setLoadingUserState(true);
@@ -89,12 +117,26 @@ export function App() {
     }
   }, []);
 
+  const refreshArtifactsWithExpiry = useCallback(async (userId: string) => {
+    const { data: expiredCount } = await supabase.rpc('expire_artifacts');
+    if (typeof expiredCount === 'number' && expiredCount > 0) {
+      const { data } = await supabase
+        .from('artifacts')
+        .select('*')
+        .eq('user_id', userId)
+        .order('captured_at', { ascending: false });
+      if (data) setArtifacts(data as Artifact[]);
+    }
+  }, []);
+
   useEffect(() => {
     if (!session?.user) {
       setProfile(null);
       setTopics([]);
       setArtifacts([]);
       setView('capture');
+      setMenuOpen(false);
+      setEditingArtifact(null);
       setLoadError(null);
       return;
     }
@@ -156,12 +198,28 @@ export function App() {
   }, []);
 
   async function handleSignOut() {
+    setMenuOpen(false);
     await supabase.auth.signOut();
   }
 
   function handleArtifactCreated(artifact: Artifact) {
     setArtifacts((prev) => [artifact, ...prev]);
     void processArtifact(artifact.id);
+  }
+
+  function handleArtifactUpdated(updated: Artifact) {
+    setArtifacts((prev) =>
+      prev.map((a) => (a.id === updated.id ? updated : a))
+    );
+    setEditingArtifact(null);
+  }
+
+  function navigateTo(nextView: AppView) {
+    setMenuOpen(false);
+    setView(nextView);
+    if ((nextView === 'inbox' || nextView === 'archive') && session?.user) {
+      void refreshArtifactsWithExpiry(session.user.id);
+    }
   }
 
   if (!authReady || (session && loadingUserState && !profile)) {
@@ -214,6 +272,7 @@ export function App() {
   }
 
   const uncategorizedTopic = topics.find((t) => t.is_system) ?? null;
+  const archivedCount = artifacts.filter((a) => a.status !== 'active').length;
 
   return (
     <div className="min-h-screen bg-slate-50 px-4 py-8 sm:py-10">
@@ -221,7 +280,7 @@ export function App() {
         <header className="mb-6 flex items-center justify-between">
           <button
             type="button"
-            onClick={() => setView('capture')}
+            onClick={() => navigateTo('capture')}
             className="flex items-center gap-2.5 text-left"
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
@@ -232,32 +291,102 @@ export function App() {
               <p className="text-xs text-slate-500">{session.user.email}</p>
             </div>
           </button>
-          <button
-            type="button"
-            onClick={() => void handleSignOut()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Sign out
-          </button>
+
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              aria-label="Open menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+
+            {menuOpen && (
+              <div className="absolute right-0 z-40 mt-2 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => navigateTo('topics')}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <FolderCog className="h-4 w-4 text-slate-400" />
+                  Manage topics
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('archive')}
+                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <span className="flex items-center gap-2">
+                    <Archive className="h-4 w-4 text-slate-400" />
+                    Archive
+                  </span>
+                  {archivedCount > 0 && (
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
+                      {archivedCount}
+                    </span>
+                  )}
+                </button>
+                <div className="my-1 border-t border-slate-100" />
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <LogOut className="h-4 w-4 text-slate-400" />
+                  Sign out
+                </button>
+              </div>
+            )}
+          </div>
         </header>
 
-        {view === 'capture' ? (
+        {view === 'capture' && (
           <CaptureLanding
             userId={session.user.id}
             uncategorizedTopicId={uncategorizedTopic?.id ?? null}
             onArtifactCreated={handleArtifactCreated}
-            onViewInbox={() => setView('inbox')}
+            onViewInbox={() => navigateTo('inbox')}
           />
-        ) : (
+        )}
+
+        {view === 'inbox' && (
           <InboxOverview
             artifacts={artifacts}
             topics={topics}
-            onBackToCapture={() => setView('capture')}
+            onBackToCapture={() => navigateTo('capture')}
             onRetryAi={processArtifact}
+            onEditArtifact={(artifact) => setEditingArtifact(artifact)}
+          />
+        )}
+
+        {view === 'topics' && (
+          <TopicManager
+            userId={session.user.id}
+            topics={topics}
+            onBack={() => navigateTo('capture')}
+            onTopicsChanged={() => loadUserState(session.user.id)}
+          />
+        )}
+
+        {view === 'archive' && (
+          <ArchiveView
+            artifacts={artifacts}
+            topics={topics}
+            onBack={() => navigateTo('capture')}
           />
         )}
       </div>
+
+      {editingArtifact && (
+        <EditArtifactModal
+          artifact={editingArtifact}
+          topics={topics}
+          onClose={() => setEditingArtifact(null)}
+          onSaved={handleArtifactUpdated}
+        />
+      )}
     </div>
   );
 }
