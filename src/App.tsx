@@ -4,6 +4,7 @@ import {
   Archive,
   FolderCog,
   Inbox,
+  Info,
   Loader2,
   LogOut,
   Menu,
@@ -20,8 +21,9 @@ import { InboxOverview } from './components/InboxOverview';
 import { EditArtifactModal } from './components/EditArtifactModal';
 import { TopicManager } from './components/TopicManager';
 import { ArchiveView } from './components/ArchiveView';
+import { AboutView } from './components/AboutView';
 
-type AppView = 'capture' | 'inbox' | 'topics' | 'archive';
+type AppView = 'capture' | 'inbox' | 'topics' | 'archive' | 'about';
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -391,6 +393,14 @@ export function App() {
                   <LogOut className="h-4 w-4 text-slate-400 dark:text-neutral-500" />
                   Sign out
                 </button>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('about')}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                >
+                  <Info className="h-4 w-4 text-slate-400 dark:text-neutral-500" />
+                  About
+                </button>
               </div>
             )}
           </div>
@@ -431,6 +441,10 @@ export function App() {
             topics={topics}
             onBack={() => navigateTo('capture')}
           />
+        )}
+
+        {view === 'about' && (
+          <AboutView onBack={() => navigateTo('capture')} />
         )}
       </div>
 
