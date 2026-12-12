@@ -60,10 +60,7 @@ export function AuthScreen() {
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-neutral-100 dark:text-neutral-900">
             <Inbox className="h-5 w-5" />
           </div>
-          <div>
-            <h1 className="text-lg font-semibold text-slate-900 dark:text-neutral-100">Inbox/Outbox</h1>
-            <p className="text-xs text-slate-500 dark:text-neutral-400">Capture fast. Act at the right moment.</p>
-          </div>
+          <h1 className="text-lg font-semibold text-slate-900 dark:text-neutral-100">Inbox/Outbox</h1>
         </div>
 
         <div className="mb-5 grid grid-cols-2 rounded-lg bg-slate-100 p-1 text-sm font-medium dark:bg-neutral-800">
