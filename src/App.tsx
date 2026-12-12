@@ -7,8 +7,11 @@ import {
   Loader2,
   LogOut,
   Menu,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
+import { applyTheme, getInitialTheme, type Theme } from './lib/theme';
 import type { Artifact, Topic, UserProfile } from './types';
 import { AuthScreen } from './components/AuthScreen';
 import { OnboardingTopicsScreen } from './components/OnboardingTopicsScreen';
@@ -32,6 +35,11 @@ export function App() {
   const [editingArtifact, setEditingArtifact] = useState<Artifact | null>(null);
   const [loadingUserState, setLoadingUserState] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [theme, setTheme] = useState<Theme>(() => getInitialTheme());
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
 
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -214,6 +222,21 @@ export function App() {
     setEditingArtifact(null);
   }
 
+  async function handleCompleteArtifact(artifactId: string) {
+    const { data, error } = await supabase
+      .from('artifacts')
+      .update({ status: 'completed' })
+      .eq('id', artifactId)
+      .select('*')
+      .single();
+
+    if (!error && data) {
+      setArtifacts((prev) =>
+        prev.map((a) => (a.id === artifactId ? (data as Artifact) : a))
+      );
+    }
+  }
+
   function navigateTo(nextView: AppView) {
     setMenuOpen(false);
     setView(nextView);
@@ -224,8 +247,8 @@ export function App() {
 
   if (!authReady || (session && loadingUserState && !profile)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <Loader2 className="h-6 w-6 animate-spin text-slate-600" />
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-black">
+        <Loader2 className="h-6 w-6 animate-spin text-slate-600 dark:text-neutral-400" />
       </div>
     );
   }
@@ -236,22 +259,22 @@ export function App() {
 
   if (loadError) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-        <div className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-6 shadow-sm">
-          <h1 className="text-base font-semibold text-slate-900">Unable to load account</h1>
-          <p className="mt-2 text-sm text-red-700">{loadError}</p>
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 dark:bg-black">
+        <div className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-6 shadow-sm dark:border-red-900/60 dark:bg-neutral-900">
+          <h1 className="text-base font-semibold text-slate-900 dark:text-neutral-100">Unable to load account</h1>
+          <p className="mt-2 text-sm text-red-700 dark:text-red-300">{loadError}</p>
           <div className="mt-4 flex gap-2">
             <button
               type="button"
               onClick={() => void loadUserState(session.user.id)}
-              className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800"
+              className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-white"
             >
               Retry
             </button>
             <button
               type="button"
               onClick={() => void handleSignOut()}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
             >
               Sign out
             </button>
@@ -275,7 +298,7 @@ export function App() {
   const archivedCount = artifacts.filter((a) => a.status !== 'active').length;
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-8 sm:py-10">
+    <div className="min-h-screen bg-slate-50 px-4 py-8 sm:py-10 dark:bg-black">
       <div className="mx-auto max-w-lg">
         <header className="mb-6 flex items-center justify-between">
           <button
@@ -283,12 +306,12 @@ export function App() {
             onClick={() => navigateTo('capture')}
             className="flex items-center gap-2.5 text-left"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-neutral-100 dark:text-neutral-900">
               <Inbox className="h-4 w-4" />
             </div>
             <div>
-              <h1 className="text-base font-semibold text-slate-900">Inbox/Outbox</h1>
-              <p className="text-xs text-slate-500">{session.user.email}</p>
+              <h1 className="text-base font-semibold text-slate-900 dark:text-neutral-100">Inbox/Outbox</h1>
+              <p className="text-xs text-slate-500 dark:text-neutral-400">{session.user.email}</p>
             </div>
           </button>
 
@@ -298,43 +321,74 @@ export function App() {
               aria-label="Open menu"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
             >
               <Menu className="h-4 w-4" />
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 z-40 mt-2 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+              <div className="absolute right-0 z-40 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-neutral-800 dark:bg-neutral-900">
                 <button
                   type="button"
                   onClick={() => navigateTo('topics')}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
                 >
-                  <FolderCog className="h-4 w-4 text-slate-400" />
+                  <FolderCog className="h-4 w-4 text-slate-400 dark:text-neutral-500" />
                   Manage topics
                 </button>
                 <button
                   type="button"
                   onClick={() => navigateTo('archive')}
-                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
                 >
                   <span className="flex items-center gap-2">
-                    <Archive className="h-4 w-4 text-slate-400" />
+                    <Archive className="h-4 w-4 text-slate-400 dark:text-neutral-500" />
                     Archive
                   </span>
                   {archivedCount > 0 && (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600 dark:bg-neutral-800 dark:text-neutral-300">
                       {archivedCount}
                     </span>
                   )}
                 </button>
-                <div className="my-1 border-t border-slate-100" />
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={theme === 'dark'}
+                  onClick={() =>
+                    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
+                  }
+                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                >
+                  <span className="flex items-center gap-2">
+                    {theme === 'dark' ? (
+                      <Moon className="h-4 w-4 text-slate-400 dark:text-neutral-400" />
+                    ) : (
+                      <Sun className="h-4 w-4 text-slate-400" />
+                    )}
+                    Dark mode
+                  </span>
+                  <span
+                    className={`relative inline-flex h-4 w-7 items-center rounded-full transition ${
+                      theme === 'dark' ? 'bg-neutral-100' : 'bg-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3 w-3 transform rounded-full transition ${
+                        theme === 'dark'
+                          ? 'translate-x-3.5 bg-neutral-900'
+                          : 'translate-x-0.5 bg-white'
+                      }`}
+                    />
+                  </span>
+                </button>
+                <div className="my-1 border-t border-slate-100 dark:border-neutral-800" />
                 <button
                   type="button"
                   onClick={() => void handleSignOut()}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
                 >
-                  <LogOut className="h-4 w-4 text-slate-400" />
+                  <LogOut className="h-4 w-4 text-slate-400 dark:text-neutral-500" />
                   Sign out
                 </button>
               </div>
@@ -358,6 +412,7 @@ export function App() {
             onBackToCapture={() => navigateTo('capture')}
             onRetryAi={processArtifact}
             onEditArtifact={(artifact) => setEditingArtifact(artifact)}
+            onCompleteArtifact={handleCompleteArtifact}
           />
         )}
 
