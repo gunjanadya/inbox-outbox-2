@@ -15,14 +15,27 @@ const ENTITY_MAP: Record<string, string> = {
   '&quot;': '"',
   '&#39;': "'",
   '&#x27;': "'",
+  '&apos;': "'",
   '&nbsp;': ' ',
 };
 
 function decodeEntities(text: string): string {
-  return text.replace(
-    /&(amp|lt|gt|quot|#39|#x27|nbsp);/gi,
-    (match) => ENTITY_MAP[match.toLowerCase()] ?? match
-  );
+  return text
+    .replace(
+      /&(amp|lt|gt|quot|apos|#39|#x27|nbsp);/gi,
+      (match) => ENTITY_MAP[match.toLowerCase()] ?? match
+    )
+    .replace(/&#(\d+);/g, (match, dec) => safeCodePoint(Number(dec)) ?? match)
+    .replace(/&#x([0-9a-f]+);/gi, (match, hex) => safeCodePoint(parseInt(hex, 16)) ?? match);
+}
+
+function safeCodePoint(code: number): string | undefined {
+  if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return undefined;
+  try {
+    return String.fromCodePoint(code);
+  } catch {
+    return undefined;
+  }
 }
 
 function isBlockedHost(hostname: string): boolean {
@@ -123,7 +136,7 @@ function extractJsonLd(html: string): string {
   for (const m of matches.slice(0, 3)) {
     const content = (m[1] ?? '').replace(/\s+/g, ' ').trim();
     if (!content) continue;
-    const remaining = 2000 - total;
+    const remaining = 4000 - total;
     if (remaining <= 0) break;
     snippets.push(content.slice(0, remaining));
     total += Math.min(content.length, remaining);
@@ -131,15 +144,75 @@ function extractJsonLd(html: string): string {
   return snippets.join('\n');
 }
 
-function extractVisibleText(html: string): string {
-  const stripped = html
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
-    .replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ');
+const MAX_BODY_TEXT_CHARS = 20_000;
+// If the <main>/<article> region yields less text than this, it was probably
+// a stub (e.g. an empty app shell), so fall back to the whole <body>.
+const MIN_MAIN_TEXT_CHARS = 300;
 
-  return decodeEntities(stripped).replace(/\s+/g, ' ').trim().slice(0, 6000);
+function removeElements(html: string, tags: string[]): string {
+  let out = html;
+  for (const tag of tags) {
+    out = out.replace(new RegExp(`<${tag}\\b[\\s\\S]*?<\\/${tag}>`, 'gi'), ' ');
+  }
+  return out;
+}
+
+/** Outer slice from the first `<tag ...>` to the last `</tag>`, or '' if absent. */
+function sliceRegion(html: string, tag: string): string {
+  const open = html.search(new RegExp(`<${tag}\\b`, 'i'));
+  if (open === -1) return '';
+  const closeRe = new RegExp(`<\\/${tag}\\s*>`, 'gi');
+  let lastClose = -1;
+  let m: RegExpExecArray | null;
+  while ((m = closeRe.exec(html)) !== null) {
+    lastClose = m.index + m[0].length;
+  }
+  return lastClose > open ? html.slice(open, lastClose) : '';
+}
+
+function htmlToText(html: string): string {
+  const withBreaks = html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|h[1-6]|tr|section|article|dd|dt|blockquote|pre)\s*>/gi, '\n')
+    // Quoted attribute values may legally contain '>' (e.g. Wikipedia's
+    // data-mw JSON), so skip over them rather than ending the tag early.
+    .replace(/<(?:[^>"']|"[^"]*"|'[^']*')*>/g, ' ');
+
+  return decodeEntities(withBreaks)
+    .replace(/[ \t\f\v\r]+/g, ' ')
+    .replace(/ *\n[\s]*/g, '\n')
+    .trim();
+}
+
+function extractVisibleText(html: string): string {
+  // Never useful as text anywhere on the page.
+  const cleaned = removeElements(html.replace(/<!--[\s\S]*?-->/g, ' '), [
+    'script',
+    'style',
+    'noscript',
+    'svg',
+    'template',
+    'iframe',
+    'select',
+  ]);
+
+  // Prefer the page's main content region. Inside it, keep <header>/<footer>
+  // (an article header often carries the post or event date) but drop
+  // navigation, sidebars and forms.
+  for (const tag of ['main', 'article']) {
+    const region = sliceRegion(cleaned, tag);
+    if (!region) continue;
+    const text = htmlToText(removeElements(region, ['nav', 'aside', 'form']));
+    if (text.length >= MIN_MAIN_TEXT_CHARS) {
+      return text.slice(0, MAX_BODY_TEXT_CHARS);
+    }
+  }
+
+  // Fallback: whole body minus site-wide chrome.
+  const body = sliceRegion(cleaned, 'body') || cleaned;
+  return htmlToText(
+    removeElements(body, ['nav', 'header', 'footer', 'aside', 'form'])
+  ).slice(0, MAX_BODY_TEXT_CHARS);
 }
 
 export async function fetchPageMetadata(rawUrl: string): Promise<FetchedPageMetadata> {
@@ -221,7 +294,7 @@ export async function fetchPageMetadata(rawUrl: string): Promise<FetchedPageMeta
       };
     }
 
-    const rawHtml = (await response.text()).slice(0, 250_000);
+    const rawHtml = (await response.text()).slice(0, 1_000_000);
     const pageTitle = extractTitle(rawHtml, finalHost);
     const metaDescription = extractMetaContent(rawHtml, [
       'og:description',
