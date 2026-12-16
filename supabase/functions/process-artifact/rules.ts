@@ -17,16 +17,21 @@ function parseIsoTimestamp(raw: string | null | undefined): number | null {
   return Number.isNaN(ms) ? null : ms;
 }
 
+/**
+ * Medium/high confidence: file under the matched topic.
+ * Low confidence: file under Uncategorized, but keep the matched topic as
+ * `suggestedTopicId` so the user can confirm it with one tap.
+ * No match (or "Uncategorized"): Uncategorized with no suggestion.
+ */
 export function resolveTopicId(
   classification: Classification,
   topics: TopicOption[]
-): { topicId: string | null; confidence: 'low' | 'medium' | 'high' } {
-  const uncategorized = topics.find((t) => t.is_system) ?? null;
-  const confidence = classification.confidence;
-
-  if (confidence === 'low') {
-    return { topicId: uncategorized?.id ?? null, confidence: 'low' };
-  }
+): {
+  topicId: string | null;
+  suggestedTopicId: string | null;
+  confidence: 'low' | 'medium' | 'high';
+} {
+  const uncategorizedId = topics.find((t) => t.is_system)?.id ?? null;
 
   const wanted = classification.topic_name.trim().toLowerCase();
   const matched = topics.find(
@@ -34,10 +39,18 @@ export function resolveTopicId(
   );
 
   if (!matched) {
-    return { topicId: uncategorized?.id ?? null, confidence: 'low' };
+    return { topicId: uncategorizedId, suggestedTopicId: null, confidence: 'low' };
   }
 
-  return { topicId: matched.id, confidence };
+  if (classification.confidence === 'low') {
+    return { topicId: uncategorizedId, suggestedTopicId: matched.id, confidence: 'low' };
+  }
+
+  return {
+    topicId: matched.id,
+    suggestedTopicId: null,
+    confidence: classification.confidence,
+  };
 }
 
 export function resolveDeadlineIso(

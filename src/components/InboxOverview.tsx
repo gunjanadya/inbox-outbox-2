@@ -11,6 +11,7 @@ interface InboxOverviewProps {
   onRetryAi: (artifactId: string) => Promise<void>;
   onEditArtifact: (artifact: Artifact) => void;
   onCompleteArtifact: (artifactId: string) => Promise<void>;
+  onConfirmSuggestion: (artifactId: string) => Promise<void>;
 }
 
 type SelectedView =
@@ -25,6 +26,7 @@ export function InboxOverview({
   onRetryAi,
   onEditArtifact,
   onCompleteArtifact,
+  onConfirmSuggestion,
 }: InboxOverviewProps) {
   const [selected, setSelected] = useState<SelectedView>({ kind: 'overview' });
 
@@ -171,6 +173,21 @@ export function InboxOverview({
         );
 
   const topicMap = new Map(topics.map((t) => [t.id, t.name]));
+  const isUncategorizedView = selected.kind === 'topic' && !!currentTopic?.is_system;
+
+  // Uncategorized: best guesses to confirm first, still-processing next,
+  // errors (parse/rate-limit failures, or no guess at all) last.
+  function uncategorizedRank(a: Artifact): number {
+    if (a.ai_status === 'pending') return 1;
+    if (a.ai_status === 'completed' && a.suggested_topic_id && topicMap.has(a.suggested_topic_id)) {
+      return 0;
+    }
+    return 2;
+  }
+
+  const orderedItems = isUncategorizedView
+    ? [...visibleItems].sort((a, b) => uncategorizedRank(a) - uncategorizedRank(b))
+    : visibleItems;
 
   return (
     <main className="space-y-4">
@@ -204,7 +221,7 @@ export function InboxOverview({
         </div>
       ) : (
         <div className="space-y-3">
-          {visibleItems.map((item) => (
+          {orderedItems.map((item) => (
             <ArtifactCard
               key={item.id}
               artifact={item}
@@ -218,6 +235,13 @@ export function InboxOverview({
               onEdit={onEditArtifact}
               onComplete={onCompleteArtifact}
               onRetryAi={onRetryAi}
+              suggestedTopicName={
+                isUncategorizedView && item.suggested_topic_id
+                  ? topicMap.get(item.suggested_topic_id)
+                  : undefined
+              }
+              onConfirmSuggestion={isUncategorizedView ? onConfirmSuggestion : undefined}
+              flagMissingSuggestion={isUncategorizedView}
             />
           ))}
         </div>

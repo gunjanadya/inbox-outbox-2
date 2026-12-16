@@ -239,6 +239,28 @@ export function App() {
     }
   }
 
+  async function handleConfirmSuggestion(artifactId: string) {
+    const artifact = artifacts.find((a) => a.id === artifactId);
+    if (!artifact?.suggested_topic_id) return;
+
+    const { data, error } = await supabase
+      .from('artifacts')
+      .update({ topic_id: artifact.suggested_topic_id, suggested_topic_id: null })
+      .eq('id', artifactId)
+      .select('*')
+      .single();
+
+    if (error) {
+      console.error('Confirm suggestion failed:', error);
+      return;
+    }
+    if (data) {
+      setArtifacts((prev) =>
+        prev.map((a) => (a.id === artifactId ? (data as Artifact) : a))
+      );
+    }
+  }
+
   function navigateTo(nextView: AppView) {
     setMenuOpen(false);
     setView(nextView);
@@ -423,6 +445,7 @@ export function App() {
             onRetryAi={processArtifact}
             onEditArtifact={(artifact) => setEditingArtifact(artifact)}
             onCompleteArtifact={handleCompleteArtifact}
+            onConfirmSuggestion={handleConfirmSuggestion}
           />
         )}
 

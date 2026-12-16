@@ -67,6 +67,7 @@ export function EditArtifactModal({
 
     setSaving(true);
     try {
+      const nextTopicId = topicId || uncategorized?.id || null;
       const { data, error: updateError } = await supabase
         .from('artifacts')
         .update({
@@ -75,7 +76,9 @@ export function EditArtifactModal({
           page_title: pageTitle.trim() || null,
           action_item: actionItem.trim() || null,
           note: note.trim() || null,
-          topic_id: topicId || uncategorized?.id || null,
+          topic_id: nextTopicId,
+          // Choosing a topic by hand settles the AI's suggestion.
+          ...(nextTopicId !== artifact.topic_id ? { suggested_topic_id: null } : {}),
           deadline: nextDeadline,
           status,
         })

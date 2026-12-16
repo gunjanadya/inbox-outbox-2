@@ -111,8 +111,9 @@ Rules:
 1. Only set can_parse = false if the link and note contain no discernible topic or intent at all (e.g. an opaque shortened URL with no fetched page content and no note). If the URL path, page title, metadata, text, or user note gives enough context to propose a reasonable 1-sentence action, set can_parse = true.
 2. Propose a concrete action item in ONE clear sentence (e.g. "Apply for the Software Engineer role at Acme.", "RSVP for the Saturday pottery workshop.", "Read the guide on Postgres indexing.").
 3. Choose topic_name ONLY from the user-defined topics listed above or "Uncategorized". Never invent a new topic name.
-4. Set confidence to "high", "medium", or "low". Only assign a user-defined topic when confidence is "medium" or "high". If confidence is "low" (or unsure), set topic_name = "Uncategorized" and confidence = "low".
-5. Dates:
+4. Always give your best guess: set topic_name to the user-defined topic that fits best, even when you are unsure. Use "Uncategorized" only when none of the user-defined topics is even a plausible fit.
+5. Set confidence to "high", "medium", or "low" for how sure you are that topic_name is right. Use "low" when the guess rests on thin evidence (e.g. only a URL or a username). The app files low-confidence items under Uncategorized and shows your guess for the user to confirm.
+6. Dates:
    - If there is an explicit event date/time, RSVP cutoff, application deadline, or listing deadline, set deadline_iso in ISO 8601 format (include timezone offset if known, or end-of-day 23:59:59 in ${params.timezone} when only a calendar date is given).
    - If artifact_kind is "job_posting" and you see when the job was posted (either an exact date or relative phrase like "Posted 3 days ago"), set posting_date_iso in ISO 8601 format based on Captured at (${params.capturedAtIso}). Otherwise leave posting_date_iso null.
    - If there is no deadline and it is not a job posting, set deadline_iso = null.`;

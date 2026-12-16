@@ -51,7 +51,7 @@ export default {
       // Mark pending while reprocessing (for retries).
       await ctx.supabase
         .from('artifacts')
-        .update({ ai_status: 'pending', ai_error: null })
+        .update({ ai_status: 'pending', ai_error: null, suggested_topic_id: null })
         .eq('id', artifact.id);
 
       const metadata = await fetchPageMetadata(artifact.url);
@@ -109,7 +109,10 @@ export default {
         return Response.json({ artifact: updated, diagnostic: aiResult.message });
       }
 
-      const { topicId, confidence } = resolveTopicId(aiResult.data, topics);
+      const { topicId, suggestedTopicId, confidence } = resolveTopicId(
+        aiResult.data,
+        topics
+      );
       const deadlineIso = resolveDeadlineIso(
         aiResult.data,
         artifact.captured_at
@@ -122,6 +125,7 @@ export default {
           favicon_url: metadata.faviconUrl || artifact.favicon_url || null,
           action_item: aiResult.data.action_item.trim(),
           topic_id: topicId,
+          suggested_topic_id: suggestedTopicId,
           deadline: deadlineIso,
           ai_status: 'completed',
           ai_confidence: confidence,

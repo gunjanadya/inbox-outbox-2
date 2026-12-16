@@ -32,6 +32,8 @@ export interface Artifact {
   favicon_url: string | null;
   action_item: string | null;
   topic_id: string | null;
+  /** AI's low-confidence topic guess, shown in Uncategorized for the user to confirm. */
+  suggested_topic_id: string | null;
   deadline: string | null;
   status: ArtifactStatus;
   ai_status: AiStatus;
