@@ -19,6 +19,7 @@ If you're playing around with Inbox/Outbox and have feedback for improvement, I'
 - **Frontend:** React 19, TypeScript, Vite 6, Tailwind CSS v4, Lucide icons, PWA (`manifest.webmanifest` + service worker)
 - **Backend & Auth:** Supabase Auth, Supabase PostgreSQL (Row Level Security + RPCs), Supabase Edge Functions (Deno + `@supabase/server`)
 - **AI:** Anthropic Claude API via `@anthropic-ai/sdk` (default `claude-haiku-5-5`, configurable via `CLAUDE_MODEL` secret; key in `ANTHROPIC_API_KEY` secret)
+- **Page rendering fallback:** Tavily Extract API (advanced depth) for pages the direct fetch can't read, such as TikTok and Facebook (key in `TAVILY_API_KEY` secret; skipped if unset)
 - **Hosting:** Vercel (frontend) + Supabase (database & Edge Functions)
 
 ## Architecture Overview
@@ -32,6 +33,7 @@ React/Vite PWA (Vercel)
   │     └── artifacts (url, metadata, action_item, deadline, status, ai_status)
   └── Supabase Edge Function: process-artifact
         ├── html.ts   → extracts title, favicon, meta/JSON-LD, text (no LLM)
+        ├── tavily.ts → renders near-empty (JavaScript-built) pages via Tavily
         ├── classifier.ts → Claude classifies topic, confidence, action item, dates
         └── rules.ts  → enforces low-confidence fallback & 2-day/14-day date rules
 ```

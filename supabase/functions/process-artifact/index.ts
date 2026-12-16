@@ -1,6 +1,7 @@
 import '@supabase/functions-js/edge-runtime.d.ts';
 import { withSupabase } from '@supabase/server';
 import { fetchPageMetadata } from './html.ts';
+import { extractWithTavily, needsRenderedFallback } from './tavily.ts';
 import { classifyArtifact, type TopicOption } from './classifier.ts';
 import { resolveDeadlineIso, resolveTopicId } from './rules.ts';
 
@@ -55,6 +56,17 @@ export default {
         .eq('id', artifact.id);
 
       const metadata = await fetchPageMetadata(artifact.url);
+
+      // JavaScript-built or script-only pages come back nearly empty; have
+      // Tavily render them so Claude sees the actual content.
+      if (needsRenderedFallback(metadata)) {
+        const rendered = await extractWithTavily(metadata.finalUrl || artifact.url);
+        if (rendered) {
+          metadata.bodyText = rendered;
+          metadata.fetchOk = true;
+        }
+      }
+
       const aiResult = await classifyArtifact({
         url: artifact.url,
         note: artifact.note,

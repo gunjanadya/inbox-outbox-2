@@ -194,7 +194,11 @@ function extractVisibleText(html: string): string {
     'template',
     'iframe',
     'select',
-  ]);
+  ])
+    // Any of these still open had no closing tag, usually because the HTML
+    // was cut off at the size limit mid-block (e.g. Facebook's >1 MB pages).
+    // Drop everything from there to the end rather than leak its code as text.
+    .replace(/<(script|style|noscript|svg|template)\b[\s\S]*$/i, ' ');
 
   // Prefer the page's main content region. Inside it, keep <header>/<footer>
   // (an article header often carries the post or event date) but drop
