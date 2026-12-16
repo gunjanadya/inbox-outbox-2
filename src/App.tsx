@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
   Archive,
-  FolderCog,
+  ArrowLeft,
   Inbox,
+  FolderCog,
   Info,
   Loader2,
   LogOut,
@@ -22,6 +23,8 @@ import { EditArtifactModal } from './components/EditArtifactModal';
 import { TopicManager } from './components/TopicManager';
 import { ArchiveView } from './components/ArchiveView';
 import { AboutView } from './components/AboutView';
+import { SearchBox } from './components/SearchBox';
+import { SearchResults } from './components/SearchResults';
 
 type AppView = 'capture' | 'inbox' | 'topics' | 'archive' | 'about';
 
@@ -34,6 +37,8 @@ export function App() {
   const [artifacts, setArtifacts] = useState<Artifact[]>([]);
   const [view, setView] = useState<AppView>('capture');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchExpanded, setSearchExpanded] = useState(false);
   const [editingArtifact, setEditingArtifact] = useState<Artifact | null>(null);
   const [loadingUserState, setLoadingUserState] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -263,6 +268,7 @@ export function App() {
 
   function navigateTo(nextView: AppView) {
     setMenuOpen(false);
+    setSearchQuery('');
     setView(nextView);
     if ((nextView === 'inbox' || nextView === 'archive') && session?.user) {
       void refreshArtifactsWithExpiry(session.user.id);
@@ -320,115 +326,52 @@ export function App() {
 
   const uncategorizedTopic = topics.find((t) => t.is_system) ?? null;
   const archivedCount = artifacts.filter((a) => a.status !== 'active').length;
+  const activeCount = artifacts.length - archivedCount;
+  const searching = searchQuery.trim().length > 0;
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-8 sm:py-10 dark:bg-black">
+    <div className="min-h-screen bg-slate-50 px-4 pt-8 pb-28 sm:pt-10 dark:bg-black">
       <div className="mx-auto max-w-lg">
-        <header className="mb-6 flex items-center justify-between">
+        <header className="relative mb-6 flex h-10 items-center">
           <button
             type="button"
             onClick={() => navigateTo('capture')}
-            className="flex items-center gap-2.5 text-left"
+            className="flex min-w-0 items-center gap-3 pr-12 text-left"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-neutral-100 dark:text-neutral-900">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-neutral-100 dark:text-neutral-900">
               <Inbox className="h-4 w-4" />
             </div>
-            <div>
+            <div
+              // Same duration and easing as SearchBox's width animation.
+              className={`min-w-0 transition-opacity duration-300 ease-out ${
+                searchExpanded ? 'opacity-0' : 'opacity-100'
+              }`}
+            >
               <h1 className="text-base font-semibold text-slate-900 dark:text-neutral-100">Inbox/Outbox</h1>
-              <p className="text-xs text-slate-500 dark:text-neutral-400">{session.user.email}</p>
+              <p className="truncate text-xs text-slate-500 dark:text-neutral-400">{session.user.email}</p>
             </div>
           </button>
 
-          <div ref={menuRef} className="relative">
-            <button
-              type="button"
-              aria-label="Open menu"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
-
-            {menuOpen && (
-              <div className="absolute right-0 z-40 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-neutral-800 dark:bg-neutral-900">
-                <button
-                  type="button"
-                  onClick={() => navigateTo('topics')}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
-                >
-                  <FolderCog className="h-4 w-4 text-slate-400 dark:text-neutral-500" />
-                  Manage topics
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigateTo('archive')}
-                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
-                >
-                  <span className="flex items-center gap-2">
-                    <Archive className="h-4 w-4 text-slate-400 dark:text-neutral-500" />
-                    Archive
-                  </span>
-                  {archivedCount > 0 && (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600 dark:bg-neutral-800 dark:text-neutral-300">
-                      {archivedCount}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={theme === 'dark'}
-                  onClick={() =>
-                    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
-                  }
-                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
-                >
-                  <span className="flex items-center gap-2">
-                    {theme === 'dark' ? (
-                      <Moon className="h-4 w-4 text-slate-400 dark:text-neutral-400" />
-                    ) : (
-                      <Sun className="h-4 w-4 text-slate-400" />
-                    )}
-                    Dark mode
-                  </span>
-                  <span
-                    className={`relative inline-flex h-4 w-7 items-center rounded-full transition ${
-                      theme === 'dark' ? 'bg-neutral-100' : 'bg-slate-300'
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-3 w-3 transform rounded-full transition ${
-                        theme === 'dark'
-                          ? 'translate-x-3.5 bg-neutral-900'
-                          : 'translate-x-0.5 bg-white'
-                      }`}
-                    />
-                  </span>
-                </button>
-                <div className="my-1 border-t border-slate-100 dark:border-neutral-800" />
-                <button
-                  type="button"
-                  onClick={() => void handleSignOut()}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
-                >
-                  <LogOut className="h-4 w-4 text-slate-400 dark:text-neutral-500" />
-                  Sign out
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigateTo('about')}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
-                >
-                  <Info className="h-4 w-4 text-slate-400 dark:text-neutral-500" />
-                  About
-                </button>
-              </div>
-            )}
-          </div>
+          {/* Expands leftward over the title and email, stopping at the logo. */}
+          <SearchBox
+            value={searchQuery}
+            onChange={setSearchQuery}
+            onExpandedChange={setSearchExpanded}
+          />
         </header>
 
-        {view === 'capture' && (
+        {searching && (
+          <SearchResults
+            query={searchQuery}
+            artifacts={artifacts}
+            topics={topics}
+            onEditArtifact={(artifact) => setEditingArtifact(artifact)}
+            onCompleteArtifact={handleCompleteArtifact}
+            onRetryAi={processArtifact}
+          />
+        )}
+
+        {!searching && view === 'capture' && (
           <CaptureLanding
             userId={session.user.id}
             uncategorizedTopicId={uncategorizedTopic?.id ?? null}
@@ -437,11 +380,10 @@ export function App() {
           />
         )}
 
-        {view === 'inbox' && (
+        {!searching && view === 'inbox' && (
           <InboxOverview
             artifacts={artifacts}
             topics={topics}
-            onBackToCapture={() => navigateTo('capture')}
             onRetryAi={processArtifact}
             onEditArtifact={(artifact) => setEditingArtifact(artifact)}
             onCompleteArtifact={handleCompleteArtifact}
@@ -449,27 +391,136 @@ export function App() {
           />
         )}
 
-        {view === 'topics' && (
+        {!searching && view === 'topics' && (
           <TopicManager
             userId={session.user.id}
             topics={topics}
-            onBack={() => navigateTo('capture')}
             onTopicsChanged={() => loadUserState(session.user.id)}
           />
         )}
 
-        {view === 'archive' && (
+        {!searching && view === 'archive' && (
           <ArchiveView
             artifacts={artifacts}
             topics={topics}
-            onBack={() => navigateTo('capture')}
           />
         )}
 
-        {view === 'about' && (
-          <AboutView onBack={() => navigateTo('capture')} />
+        {!searching && view === 'about' && (
+          <AboutView />
         )}
       </div>
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-slate-50/90 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-neutral-800 dark:bg-black/90">
+        <div className="mx-auto grid max-w-lg grid-cols-3 items-center px-4 py-2.5">
+          <div>
+            {(view !== 'capture' || searching) && (
+              <button
+                type="button"
+                onClick={() => navigateTo('capture')}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-neutral-100"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to capture
+              </button>
+            )}
+          </div>
+
+          <span className="text-center text-xs text-slate-500 dark:text-neutral-400">
+            {activeCount} active item{activeCount === 1 ? '' : 's'}
+          </span>
+
+          <div className="flex justify-end">
+              <div ref={menuRef} className="relative">
+                <button
+                  type="button"
+                  aria-label="Open menu"
+                  aria-expanded={menuOpen}
+                  onClick={() => setMenuOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                >
+                  <Menu className="h-4 w-4" />
+                </button>
+
+                {menuOpen && (
+                  <div className="absolute right-0 bottom-full z-40 mb-2 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-neutral-800 dark:bg-neutral-900">
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('topics')}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                    >
+                      <FolderCog className="h-4 w-4 text-slate-400 dark:text-neutral-500" />
+                      Manage topics
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('archive')}
+                      className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Archive className="h-4 w-4 text-slate-400 dark:text-neutral-500" />
+                        Archive
+                      </span>
+                      {archivedCount > 0 && (
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600 dark:bg-neutral-800 dark:text-neutral-300">
+                          {archivedCount}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={theme === 'dark'}
+                      onClick={() =>
+                        setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
+                      }
+                      className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                    >
+                      <span className="flex items-center gap-2">
+                        {theme === 'dark' ? (
+                          <Moon className="h-4 w-4 text-slate-400 dark:text-neutral-400" />
+                        ) : (
+                          <Sun className="h-4 w-4 text-slate-400" />
+                        )}
+                        Dark mode
+                      </span>
+                      <span
+                        className={`relative inline-flex h-4 w-7 items-center rounded-full transition ${
+                          theme === 'dark' ? 'bg-neutral-100' : 'bg-slate-300'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-3 w-3 transform rounded-full transition ${
+                            theme === 'dark'
+                              ? 'translate-x-3.5 bg-neutral-900'
+                              : 'translate-x-0.5 bg-white'
+                          }`}
+                        />
+                      </span>
+                    </button>
+                    <div className="my-1 border-t border-slate-100 dark:border-neutral-800" />
+                    <button
+                      type="button"
+                      onClick={() => void handleSignOut()}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                    >
+                      <LogOut className="h-4 w-4 text-slate-400 dark:text-neutral-500" />
+                      Sign out
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('about')}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                    >
+                      <Info className="h-4 w-4 text-slate-400 dark:text-neutral-500" />
+                      About
+                    </button>
+                  </div>
+                )}
+              </div>
+          </div>
+        </div>
+      </nav>
 
       {editingArtifact && (
         <EditArtifactModal

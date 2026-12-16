@@ -1,9 +1,3 @@
-import { ArrowLeft } from 'lucide-react';
-
-interface AboutViewProps {
-  onBack: () => void;
-}
-
 const REPO_URL = 'https://github.com/gunjanadya/inbox-outbox-2';
 const LINKEDIN_URL = 'https://www.linkedin.com/in/gunjanadya/';
 
@@ -33,20 +27,9 @@ function LinkedInIcon() {
   );
 }
 
-export function AboutView({ onBack }: AboutViewProps) {
+export function AboutView() {
   return (
     <main className="space-y-4">
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-neutral-100"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to capture
-        </button>
-      </div>
-
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
         <h2 className="text-base font-semibold text-slate-900 dark:text-neutral-100">
           About Inbox/Outbox

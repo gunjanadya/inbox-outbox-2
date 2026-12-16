@@ -7,7 +7,6 @@ import { ArtifactCard } from './ArtifactCard';
 interface InboxOverviewProps {
   artifacts: Artifact[];
   topics: Topic[];
-  onBackToCapture: () => void;
   onRetryAi: (artifactId: string) => Promise<void>;
   onEditArtifact: (artifact: Artifact) => void;
   onCompleteArtifact: (artifactId: string) => Promise<void>;
@@ -22,7 +21,6 @@ type SelectedView =
 export function InboxOverview({
   artifacts,
   topics,
-  onBackToCapture,
   onRetryAi,
   onEditArtifact,
   onCompleteArtifact,
@@ -47,20 +45,6 @@ export function InboxOverview({
   if (selected.kind === 'overview') {
     return (
       <main className="space-y-4">
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={onBackToCapture}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-neutral-100"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to capture
-          </button>
-          <span className="text-xs text-slate-500 dark:text-neutral-400">
-            {activeArtifacts.length} active item{activeArtifacts.length === 1 ? '' : 's'}
-          </span>
-        </div>
-
         {timeSensitiveArtifacts.length === 0 ? (
           <div className="flex w-full items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-left dark:border-emerald-900/60 dark:bg-emerald-950/30">
             <div className="flex items-center gap-3">
@@ -199,13 +183,6 @@ export function InboxOverview({
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           All topics
-        </button>
-        <button
-          type="button"
-          onClick={onBackToCapture}
-          className="text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-neutral-100"
-        >
-          Capture
         </button>
       </div>
 

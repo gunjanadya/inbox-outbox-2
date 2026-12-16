@@ -1,12 +1,10 @@
 import { useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
 import type { Artifact, ArtifactStatus, Topic } from '../types';
 import { ArtifactCard } from './ArtifactCard';
 
 interface ArchiveViewProps {
   artifacts: Artifact[];
   topics: Topic[];
-  onBack: () => void;
 }
 
 type ArchiveFilter = 'all' | Exclude<ArtifactStatus, 'active'>;
@@ -18,7 +16,7 @@ const FILTERS: Array<{ id: ArchiveFilter; label: string }> = [
   { id: 'redundant', label: 'Redundant' },
 ];
 
-export function ArchiveView({ artifacts, topics, onBack }: ArchiveViewProps) {
+export function ArchiveView({ artifacts, topics }: ArchiveViewProps) {
   const [filter, setFilter] = useState<ArchiveFilter>('all');
 
   const inactiveArtifacts = artifacts.filter((a) => a.status !== 'active');
@@ -31,22 +29,11 @@ export function ArchiveView({ artifacts, topics, onBack }: ArchiveViewProps) {
 
   return (
     <main className="space-y-4">
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-neutral-100"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to capture
-        </button>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-base font-semibold text-slate-900 dark:text-neutral-100">Archive</h2>
         <span className="text-xs text-slate-500 dark:text-neutral-400">
           {inactiveArtifacts.length} archived
         </span>
-      </div>
-
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-slate-900 dark:text-neutral-100">Archive</h2>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
