@@ -1,3 +1,4 @@
+import Anthropic from '@anthropic-ai/sdk';
 import type { FetchedPageMetadata } from './html.ts';
 
 export type ArtifactKind =
@@ -15,7 +16,7 @@ export interface TopicOption {
   is_system: boolean;
 }
 
-export interface GeminiClassification {
+export interface Classification {
   can_parse: boolean;
   artifact_kind: ArtifactKind;
   action_item: string;
@@ -25,17 +26,18 @@ export interface GeminiClassification {
   deadline_iso: string | null;
 }
 
-export type GeminiCallResult =
-  | { status: 'ok'; data: GeminiClassification }
+export type ClassifyResult =
+  | { status: 'ok'; data: Classification }
   | { status: 'rate_limited'; message: string }
   | { status: 'parse_failed'; message: string };
 
+// JSON Schema for Claude structured outputs (output_config.format).
 const RESPONSE_SCHEMA = {
-  type: 'OBJECT',
+  type: 'object',
   properties: {
-    can_parse: { type: 'BOOLEAN' },
+    can_parse: { type: 'boolean' },
     artifact_kind: {
-      type: 'STRING',
+      type: 'string',
       enum: [
         'article',
         'social_post',
@@ -45,14 +47,11 @@ const RESPONSE_SCHEMA = {
         'other',
       ],
     },
-    action_item: { type: 'STRING' },
-    topic_name: { type: 'STRING' },
-    confidence: {
-      type: 'STRING',
-      enum: ['low', 'medium', 'high'],
-    },
-    posting_date_iso: { type: 'STRING', nullable: true },
-    deadline_iso: { type: 'STRING', nullable: true },
+    action_item: { type: 'string' },
+    topic_name: { type: 'string' },
+    confidence: { type: 'string', enum: ['low', 'medium', 'high'] },
+    posting_date_iso: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+    deadline_iso: { anyOf: [{ type: 'string' }, { type: 'null' }] },
   },
   required: [
     'can_parse',
@@ -60,33 +59,28 @@ const RESPONSE_SCHEMA = {
     'action_item',
     'topic_name',
     'confidence',
+    'posting_date_iso',
+    'deadline_iso',
   ],
+  additionalProperties: false,
 };
 
-function stripJsonFences(raw: string): string {
-  const trimmed = raw.trim();
-  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  return fenced ? fenced[1].trim() : trimmed;
-}
-
-export async function classifyArtifactWithGemini(params: {
+export async function classifyArtifact(params: {
   url: string;
   note: string | null;
   capturedAtIso: string;
   timezone: string;
   topics: TopicOption[];
   metadata: FetchedPageMetadata;
-}): Promise<GeminiCallResult> {
-  const apiKey = Deno.env.get('GEMINI_API_KEY');
+}): Promise<ClassifyResult> {
+  const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
   if (!apiKey) {
-    console.error('Missing GEMINI_API_KEY secret in Edge Function environment.');
-    return { status: 'parse_failed', message: 'Missing GEMINI_API_KEY secret.' };
+    console.error('Missing ANTHROPIC_API_KEY secret in Edge Function environment.');
+    return { status: 'parse_failed', message: 'Missing ANTHROPIC_API_KEY secret.' };
   }
 
-  const model = Deno.env.get('GEMINI_MODEL') || 'gemini-flash-latest';
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent`;
+  const model = Deno.env.get('CLAUDE_MODEL') || 'claude-haiku-5-5';
+  const client = new Anthropic({ apiKey, timeout: 20_000, maxRetries: 1 });
 
   const userTopics = params.topics
     .filter((t) => !t.is_system)
@@ -124,75 +118,65 @@ Rules:
    - If there is no deadline and it is not a job posting, set deadline_iso = null.`;
 
   try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      signal: AbortSignal.timeout(20000),
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
+    const response = await client.messages.create({
+      model,
+      max_tokens: 4096,
+      output_config: {
+        effort: 'low',
+        format: { type: 'json_schema', schema: RESPONSE_SCHEMA },
       },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: 'application/json',
-          responseSchema: RESPONSE_SCHEMA,
-        },
-      }),
+      messages: [{ role: 'user', content: prompt }],
     });
 
-    if (response.status === 429) {
-      return { status: 'rate_limited', message: 'Rate limit reached, retry' };
+    if (response.stop_reason === 'refusal') {
+      console.warn('Claude declined request:', response.stop_details);
+      return { status: 'parse_failed', message: 'AI unable to parse link' };
+    }
+    if (response.stop_reason === 'max_tokens') {
+      console.error('Claude hit max_tokens before finishing JSON.');
+      return { status: 'parse_failed', message: 'Claude response truncated.' };
     }
 
-    if (!response.ok) {
-      const errBody = await response.text().catch(() => '');
-      console.error(`Gemini HTTP ${response.status}:`, errBody.slice(0, 500));
-      if (errBody.includes('RESOURCE_EXHAUSTED')) {
-        return { status: 'rate_limited', message: 'Rate limit reached, retry' };
-      }
-      return {
-        status: 'parse_failed',
-        message: `Gemini API error (${response.status}): ${errBody.slice(0, 200)}`,
-      };
-    }
-
-    const payload = await response.json();
-    const parts = Array.isArray(payload?.candidates?.[0]?.content?.parts)
-      ? (payload.candidates[0].content.parts as Array<{
-          text?: unknown;
-          thought?: unknown;
-        }>)
-      : [];
-
-    // Thinking-enabled Flash models may emit `{ thought: true, text: ... }` parts before the JSON answer.
-    const answerPart = [...parts]
-      .reverse()
-      .find((part) => typeof part?.text === 'string' && !part?.thought);
-
-    const rawText = typeof answerPart?.text === 'string' ? answerPart.text : '';
+    const rawText = response.content
+      .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+      .map((b) => b.text)
+      .join('');
     if (!rawText.trim()) {
-      console.error('Empty Gemini response payload:', JSON.stringify(payload).slice(0, 500));
-      return { status: 'parse_failed', message: 'Empty Gemini response.' };
+      console.error('Empty Claude response:', JSON.stringify(response.content).slice(0, 500));
+      return { status: 'parse_failed', message: 'Empty Claude response.' };
     }
 
-    const parsed = JSON.parse(stripJsonFences(rawText)) as GeminiClassification;
+    const parsed = JSON.parse(rawText) as Classification;
     if (
       typeof parsed.can_parse !== 'boolean' ||
       typeof parsed.action_item !== 'string'
     ) {
-      console.error('Malformed Gemini JSON:', rawText.slice(0, 300));
-      return { status: 'parse_failed', message: 'Malformed Gemini JSON.' };
+      console.error('Malformed Claude JSON:', rawText.slice(0, 300));
+      return { status: 'parse_failed', message: 'Malformed Claude JSON.' };
     }
 
     if (!parsed.can_parse || !parsed.action_item.trim()) {
-      console.warn('Gemini marked link unparseable:', { url: params.url, parsed });
+      console.warn('Claude marked link unparseable:', { url: params.url, parsed });
       return { status: 'parse_failed', message: 'AI unable to parse link' };
     }
 
     return { status: 'ok', data: parsed };
   } catch (err) {
-    console.error('Gemini request/parse threw error:', err);
+    if (err instanceof Anthropic.RateLimitError) {
+      return { status: 'rate_limited', message: 'Rate limit reached, retry' };
+    }
+    if (err instanceof Anthropic.APIError) {
+      console.error(`Claude API error ${err.status}:`, err.message);
+      // 529 = overloaded; surface it as a retryable condition like a 429.
+      if (err.status === 529) {
+        return { status: 'rate_limited', message: 'Rate limit reached, retry' };
+      }
+      return {
+        status: 'parse_failed',
+        message: `Claude API error (${err.status}): ${err.message.slice(0, 200)}`,
+      };
+    }
+    console.error('Claude request/parse threw error:', err);
     return {
       status: 'parse_failed',
       message: err instanceof Error ? err.message : 'AI unable to parse link',

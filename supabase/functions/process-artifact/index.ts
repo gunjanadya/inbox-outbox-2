@@ -1,7 +1,7 @@
 import '@supabase/functions-js/edge-runtime.d.ts';
 import { withSupabase } from '@supabase/server';
 import { fetchPageMetadata } from './html.ts';
-import { classifyArtifactWithGemini, type TopicOption } from './gemini.ts';
+import { classifyArtifact, type TopicOption } from './classifier.ts';
 import { resolveDeadlineIso, resolveTopicId } from './rules.ts';
 
 export default {
@@ -55,7 +55,7 @@ export default {
         .eq('id', artifact.id);
 
       const metadata = await fetchPageMetadata(artifact.url);
-      const geminiResult = await classifyArtifactWithGemini({
+      const aiResult = await classifyArtifact({
         url: artifact.url,
         note: artifact.note,
         capturedAtIso: artifact.captured_at,
@@ -64,7 +64,7 @@ export default {
         metadata,
       });
 
-      if (geminiResult.status === 'rate_limited') {
+      if (aiResult.status === 'rate_limited') {
         const { data: updated, error: updateError } = await ctx.supabase
           .from('artifacts')
           .update({
@@ -83,11 +83,11 @@ export default {
         return Response.json({ artifact: updated });
       }
 
-      if (geminiResult.status === 'parse_failed') {
+      if (aiResult.status === 'parse_failed') {
         console.error('process-artifact parse_failed:', {
           artifactId: artifact.id,
           url: artifact.url,
-          reason: geminiResult.message,
+          reason: aiResult.message,
         });
         const { data: updated, error: updateError } = await ctx.supabase
           .from('artifacts')
@@ -106,12 +106,12 @@ export default {
         if (updateError) {
           return Response.json({ error: updateError.message }, { status: 500 });
         }
-        return Response.json({ artifact: updated, diagnostic: geminiResult.message });
+        return Response.json({ artifact: updated, diagnostic: aiResult.message });
       }
 
-      const { topicId, confidence } = resolveTopicId(geminiResult.data, topics);
+      const { topicId, confidence } = resolveTopicId(aiResult.data, topics);
       const deadlineIso = resolveDeadlineIso(
-        geminiResult.data,
+        aiResult.data,
         artifact.captured_at
       );
 
@@ -120,7 +120,7 @@ export default {
         .update({
           page_title: metadata.pageTitle || artifact.page_title || null,
           favicon_url: metadata.faviconUrl || artifact.favicon_url || null,
-          action_item: geminiResult.data.action_item.trim(),
+          action_item: aiResult.data.action_item.trim(),
           topic_id: topicId,
           deadline: deadlineIso,
           ai_status: 'completed',

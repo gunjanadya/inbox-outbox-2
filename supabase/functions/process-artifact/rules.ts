@@ -1,4 +1,4 @@
-import type { GeminiClassification, TopicOption } from './gemini.ts';
+import type { Classification, TopicOption } from './classifier.ts';
 
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
@@ -18,7 +18,7 @@ function parseIsoTimestamp(raw: string | null | undefined): number | null {
 }
 
 export function resolveTopicId(
-  classification: GeminiClassification,
+  classification: Classification,
   topics: TopicOption[]
 ): { topicId: string | null; confidence: 'low' | 'medium' | 'high' } {
   const uncategorized = topics.find((t) => t.is_system) ?? null;
@@ -41,7 +41,7 @@ export function resolveTopicId(
 }
 
 export function resolveDeadlineIso(
-  classification: GeminiClassification,
+  classification: Classification,
   capturedAtIso: string
 ): string | null {
   const capturedMs = Date.parse(capturedAtIso);
