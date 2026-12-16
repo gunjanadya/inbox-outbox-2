@@ -210,9 +210,9 @@ export function ArtifactCard({
       )}
 
       {flagMissingSuggestion && onRetryAi && !suggestedTopicName && artifact.ai_status === 'completed' && (
-        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
+        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200">
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
             AI couldn't guess a topic
           </span>
           <button
