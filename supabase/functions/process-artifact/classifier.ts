@@ -65,23 +65,17 @@ const RESPONSE_SCHEMA = {
   additionalProperties: false,
 };
 
-export async function classifyArtifact(params: {
+export interface ClassifyParams {
   url: string;
   note: string | null;
   capturedAtIso: string;
   timezone: string;
   topics: TopicOption[];
   metadata: FetchedPageMetadata;
-}): Promise<ClassifyResult> {
-  const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
-  if (!apiKey) {
-    console.error('Missing ANTHROPIC_API_KEY secret in Edge Function environment.');
-    return { status: 'parse_failed', message: 'Missing ANTHROPIC_API_KEY secret.' };
-  }
+}
 
-  const model = Deno.env.get('CLAUDE_MODEL') || 'claude-haiku-5-5';
-  const client = new Anthropic({ apiKey, timeout: 20_000, maxRetries: 1 });
-
+/** The classification prompt, shared by Claude and the Gemini fallback. */
+export function buildClassificationPrompt(params: ClassifyParams): string {
   const userTopics = params.topics
     .filter((t) => !t.is_system)
     .map((t) =>
@@ -117,6 +111,20 @@ Rules:
    - If there is an explicit event date/time, RSVP cutoff, application deadline, or listing deadline, set deadline_iso in ISO 8601 format (include timezone offset if known, or end-of-day 23:59:59 in ${params.timezone} when only a calendar date is given).
    - If artifact_kind is "job_posting" and you see when the job was posted (either an exact date or relative phrase like "Posted 3 days ago"), set posting_date_iso in ISO 8601 format based on Captured at (${params.capturedAtIso}). Otherwise leave posting_date_iso null.
    - If there is no deadline and it is not a job posting, set deadline_iso = null.`;
+  return prompt;
+}
+
+export async function classifyArtifact(params: ClassifyParams): Promise<ClassifyResult> {
+  const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
+  if (!apiKey) {
+    console.error('Missing ANTHROPIC_API_KEY secret in Edge Function environment.');
+    return { status: 'parse_failed', message: 'Missing ANTHROPIC_API_KEY secret.' };
+  }
+
+  const model = Deno.env.get('CLAUDE_MODEL') || 'claude-haiku-5-5';
+  const client = new Anthropic({ apiKey, timeout: 20_000, maxRetries: 1 });
+
+  const prompt = buildClassificationPrompt(params);
 
   try {
     const response = await client.messages.create({

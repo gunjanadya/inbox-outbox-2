@@ -2,6 +2,7 @@ import '@supabase/functions-js/edge-runtime.d.ts';
 import { withSupabase } from '@supabase/server';
 import { fetchPageMetadata } from './html.ts';
 import { extractWithTavily, needsRenderedFallback } from './tavily.ts';
+import { classifyArtifactWithGemini, geminiFallbackAvailable } from './gemini.ts';
 import { classifyArtifact, type TopicOption } from './classifier.ts';
 import { resolveDeadlineIso, resolveTopicId } from './rules.ts';
 
@@ -67,14 +68,21 @@ export default {
         }
       }
 
-      const aiResult = await classifyArtifact({
+      const classifyParams = {
         url: artifact.url,
         note: artifact.note,
         capturedAtIso: artifact.captured_at,
         timezone,
         topics,
         metadata,
-      });
+      };
+      let aiResult = await classifyArtifact(classifyParams);
+
+      // Claude hit a rate limit or is overloaded: try Gemini before giving up.
+      if (aiResult.status === 'rate_limited' && geminiFallbackAvailable()) {
+        console.warn('Claude rate-limited; falling back to Gemini.', { artifactId: artifact.id });
+        aiResult = await classifyArtifactWithGemini(classifyParams);
+      }
 
       if (aiResult.status === 'rate_limited') {
         const { data: updated, error: updateError } = await ctx.supabase
