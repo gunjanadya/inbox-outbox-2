@@ -18,7 +18,7 @@ import type { Artifact, Topic, UserProfile } from './types';
 import { AuthScreen } from './components/AuthScreen';
 import { OnboardingTopicsScreen } from './components/OnboardingTopicsScreen';
 import { CaptureLanding } from './components/CaptureLanding';
-import { InboxOverview } from './components/InboxOverview';
+import { InboxOverview, type InboxSelection } from './components/InboxOverview';
 import { EditArtifactModal } from './components/EditArtifactModal';
 import { TopicManager } from './components/TopicManager';
 import { ArchiveView } from './components/ArchiveView';
@@ -39,6 +39,7 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchExpanded, setSearchExpanded] = useState(false);
+  const [inboxSelection, setInboxSelection] = useState<InboxSelection>({ kind: 'overview' });
   const [editingArtifact, setEditingArtifact] = useState<Artifact | null>(null);
   const [loadingUserState, setLoadingUserState] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -269,6 +270,8 @@ export function App() {
   function navigateTo(nextView: AppView) {
     setMenuOpen(false);
     setSearchQuery('');
+    // Entering the inbox always starts at the topic list.
+    if (nextView === 'inbox') setInboxSelection({ kind: 'overview' });
     setView(nextView);
     if ((nextView === 'inbox' || nextView === 'archive') && session?.user) {
       void refreshArtifactsWithExpiry(session.user.id);
@@ -328,6 +331,8 @@ export function App() {
   const archivedCount = artifacts.filter((a) => a.status !== 'active').length;
   const activeCount = artifacts.length - archivedCount;
   const searching = searchQuery.trim().length > 0;
+  // Hide "Back to topics" only when the inbox's topic list is already showing.
+  const onTopicList = view === 'inbox' && inboxSelection.kind === 'overview' && !searching;
 
   return (
     <div className="min-h-screen bg-slate-50 px-4 pt-8 pb-28 sm:pt-10 dark:bg-black">
@@ -388,6 +393,8 @@ export function App() {
             onEditArtifact={(artifact) => setEditingArtifact(artifact)}
             onCompleteArtifact={handleCompleteArtifact}
             onConfirmSuggestion={handleConfirmSuggestion}
+            selected={inboxSelection}
+            onSelect={setInboxSelection}
           />
         )}
 
@@ -414,14 +421,15 @@ export function App() {
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-slate-50/90 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-neutral-800 dark:bg-black/90">
         <div className="mx-auto grid max-w-lg grid-cols-3 items-center px-4 py-2.5">
           <div>
-            {(view !== 'capture' || searching) && (
+            {!onTopicList && (
               <button
                 type="button"
-                onClick={() => navigateTo('capture')}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-neutral-100"
+                onClick={() => navigateTo('inbox')}
+                aria-label="Back to topics"
+                title="Back to topics"
+                className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
               >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Back to capture
+                <ArrowLeft className="h-4 w-4" />
               </button>
             )}
           </div>

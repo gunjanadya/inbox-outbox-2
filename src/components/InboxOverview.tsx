@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { ArrowLeft, CheckCircle2, Clock, Folder } from 'lucide-react';
+import { CheckCircle2, Clock, Folder } from 'lucide-react';
 import { isWithinNextThreeCalendarDays } from '../lib/dates';
 import type { Artifact, Topic } from '../types';
 import { ArtifactCard } from './ArtifactCard';
@@ -11,9 +10,12 @@ interface InboxOverviewProps {
   onEditArtifact: (artifact: Artifact) => void;
   onCompleteArtifact: (artifactId: string) => Promise<void>;
   onConfirmSuggestion: (artifactId: string) => Promise<void>;
+  /** Which part of the inbox is showing; owned by App so the bottom bar can go back to the topic list. */
+  selected: InboxSelection;
+  onSelect: (selection: InboxSelection) => void;
 }
 
-type SelectedView =
+export type InboxSelection =
   | { kind: 'overview' }
   | { kind: 'time_sensitive' }
   | { kind: 'topic'; topicId: string };
@@ -25,8 +27,9 @@ export function InboxOverview({
   onEditArtifact,
   onCompleteArtifact,
   onConfirmSuggestion,
+  selected,
+  onSelect: setSelected,
 }: InboxOverviewProps) {
-  const [selected, setSelected] = useState<SelectedView>({ kind: 'overview' });
 
   const activeArtifacts = artifacts.filter((a) => a.status === 'active');
   const timeSensitiveArtifacts = activeArtifacts
@@ -175,17 +178,6 @@ export function InboxOverview({
 
   return (
     <main className="space-y-4">
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => setSelected({ kind: 'overview' })}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-neutral-100"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          All topics
-        </button>
-      </div>
-
       <h2 className="text-base font-semibold text-slate-900 dark:text-neutral-100">
         {selected.kind === 'time_sensitive'
           ? 'Time-Sensitive (Next 3 Days)'
