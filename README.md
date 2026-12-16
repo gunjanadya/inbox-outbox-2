@@ -19,7 +19,7 @@ If you're playing around with Inbox/Outbox and have feedback for improvement, I'
 - **Frontend:** React 19, TypeScript, Vite 6, Tailwind CSS v4, Lucide icons, PWA (`manifest.webmanifest` + service worker)
 - **Backend & Auth:** Supabase Auth, Supabase PostgreSQL (Row Level Security + RPCs), Supabase Edge Functions (Deno + `@supabase/server`)
 - **AI:** Anthropic Claude API via `@anthropic-ai/sdk` (default `claude-haiku-5-5`, configurable via `CLAUDE_MODEL` secret; key in `ANTHROPIC_API_KEY` secret)
-- **AI fallback:** Google Gemini API (`GEMINI_API_KEY`, optional `GEMINI_MODEL`, default `gemini-flash-latest`), used only when Claude returns a rate limit (429) or overload (529)
+- **AI fallback:** Google Gemini API (`GEMINI_API_KEY`, optional `GEMINI_MODEL`, default `gemini-flash-latest`), used only when Claude returns a rate limit (429), overload (529) or is out of credits (402, or a 400 "credit balance too low")
 - **Page rendering fallback:** Tavily Extract API (advanced depth) for pages the direct fetch can't read, such as TikTok and Facebook (key in `TAVILY_API_KEY` secret; skipped if unset)
 - **Hosting:** Vercel (frontend) + Supabase (database & Edge Functions)
 
@@ -36,7 +36,7 @@ React/Vite PWA (Vercel)
         ├── html.ts   → extracts title, favicon, meta/JSON-LD, text (no LLM)
         ├── tavily.ts → renders near-empty (JavaScript-built) pages via Tavily
         ├── classifier.ts → Claude classifies topic, confidence, action item, dates
-        ├── gemini.ts → same classification via Gemini, only if Claude is rate-limited
+        ├── gemini.ts → same classification via Gemini, only if Claude is rate-limited or out of credits
         └── rules.ts  → enforces low-confidence fallback & 2-day/14-day date rules
 ```
 

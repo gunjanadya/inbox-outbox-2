@@ -180,6 +180,13 @@ export async function classifyArtifact(params: ClassifyParams): Promise<Classify
       if (err.status === 529) {
         return { status: 'rate_limited', message: 'Rate limit reached, retry' };
       }
+      // Out of Anthropic credits: 402 is the API's billing_error; older
+      // responses used a 400 saying "credit balance is too low". Report it
+      // like a rate limit so index.ts falls back to Gemini.
+      if (err.status === 402 || (err.status === 400 && /credit balance/i.test(err.message))) {
+        console.error('Anthropic credits exhausted; top up in the Claude Console billing page.');
+        return { status: 'rate_limited', message: 'Anthropic credit balance too low' };
+      }
       return {
         status: 'parse_failed',
         message: `Claude API error (${err.status}): ${err.message.slice(0, 200)}`,

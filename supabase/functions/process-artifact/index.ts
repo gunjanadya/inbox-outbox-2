@@ -78,9 +78,9 @@ export default {
       };
       let aiResult = await classifyArtifact(classifyParams);
 
-      // Claude hit a rate limit or is overloaded: try Gemini before giving up.
+      // Claude hit a rate limit, is overloaded or is out of credits: try Gemini before giving up.
       if (aiResult.status === 'rate_limited' && geminiFallbackAvailable()) {
-        console.warn('Claude rate-limited; falling back to Gemini.', { artifactId: artifact.id });
+        console.warn('Claude unavailable; falling back to Gemini.', { artifactId: artifact.id, reason: aiResult.message });
         aiResult = await classifyArtifactWithGemini(classifyParams);
       }
 
