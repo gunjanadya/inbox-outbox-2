@@ -63,13 +63,14 @@ An "action inbox" with three jobs:
 - Infer the likely action item (e.g. apply, RSVP, add to calendar, reach out, build, write, read, buy, follow up). Propose a concrete action item in one sentence. Include this in the card that displays the artifact in the UI.
 - Extract hard dates and deadlines for each action item when present (event time, application close date). Not every artifact will have one. Deadlines for job postings are 2 weeks after the posting went up (or `capture_date + 14 days` if no posting date is visible). Deadlines will be at minimum 2 days after the date of capture (this rule supersedes all others: events, job postings, and all other artifacts with a deadline earlier than 2 days after capture are set to 2 days after capture).
 - Sort every item into a topic automatically, with manual correction available (FR-5).
-- Place low-confidence topic categorizations into the `Uncategorized` topic rather than guessing (only medium- to high-confidence classifications are assigned to user-defined topics).
+- Only medium- to high-confidence classifications are filed under a user-defined topic. Low-confidence items go to `Uncategorized`, but the AI's best-guess topic is kept and shown on the card with a one-tap **Confirm** button (see Decisions log).
 
 **Resurface**
 
 - A view of all time-sensitive artifacts with a deadline within the next 3 days, easy to reach (FR-2).
 - A focused view: when I sit down to work on one topic, I see only the relevant artifacts with nothing unrelated mixed in (FR-3).
 - Expired artifacts (a past event, a closed job posting) are marked expired automatically (FR-4), not left to clutter.
+- Search across all artifacts (active and archived) from the header.
 
 **Act**
 
@@ -98,13 +99,40 @@ An "action inbox" with three jobs:
 - Tech stack: React + TypeScript + Vite PWA + Tailwind CSS (hosted on Vercel) + Supabase Edge Functions.
 - Accounts & Auth (FR-6, TR-2): Supabase Auth with open self-signup (no allowlist) and email confirmation disabled for MVP; stored credentials for multiple users (<10 expected).
 - Database & storage (FR-7, TR-1): Supabase PostgreSQL (Free Tier $0/month; Pro $25/month if needed to avoid 7-day inactivity pause) enforcing per-user isolation via Row Level Security (`auth.uid()`).
-- Free-tier acceptance (TR-1): starting on Vercel and Supabase Free Tiers; AI calls are billed per token on the Anthropic API (Claude Haiku 5.5: $0.10 / $0.50 per MTok input/output).
+- Free-tier acceptance (TR-1): starting on Vercel and Supabase Free Tiers. AI calls are billed per token on the Anthropic API (Claude Haiku 5.5: $0.10 / $0.50 per MTok input/output, prompts under 100K tokens); Tavily page rendering uses its free monthly credit allowance; Gemini is only a fallback.
 - Landing page & capture (FR-1): post-signup onboarding prompts new users to set initial topics (names only, no topic descriptions on initial setup). Post-setup landing page has a URL input box, a second optional note box, a "Send to inbox" button, and a "View inbox" button. Non-URL input is rejected with validation; duplicate active URLs show a warning with a "Save anyway" button.
 - Topics & management (FR-3, FR-5): each item belongs to one topic only; `Uncategorized` is a permanent system default topic; new users define their topic list themselves (not invented by the LLM). Creating, renaming, deleting topics (moving items to `Uncategorized`), and adding optional topic descriptions live in a separate tucked-away menu alongside Archive, not on the main landing page.
-- Navigation & Inbox view (FR-2, FR-3): "View inbox" opens an overview list first where the user picks "Time-Sensitive" or a specific topic to view its cards.
+- Navigation & Inbox view (FR-2, FR-3): "View inbox" opens an overview list first (the "topic list") where the user picks "Time-Sensitive" or a specific topic to view its cards. Entering the inbox always starts at the topic list.
 - Time-sensitive filter (FR-2): includes active items with deadlines within the next 3 calendar days in the user's local timezone.
 - Cards & editing (FR-4, FR-5): cards display page title, favicon, the AI-proposed one-sentence action item, due date on the bottom left, an icon-only Edit button opening a popup to edit all item details (topic, deadline, action item, note, URL, status), and a checkmark Complete button on the bottom right of active cards.
 - AI processing & reliability (FR-5): Anthropic Claude API (`claude-haiku-5-5` by default, configurable via `CLAUDE_MODEL` env var; key in `ANTHROPIC_API_KEY` secret) called asynchronously from Supabase Edge Functions via `@anthropic-ai/sdk`, using structured outputs (JSON schema). Capture inserts the artifact into Postgres immediately so it never fails silently, then triggers Claude asynchronously. Low-confidence topic classifications route to `Uncategorized`. Parse failures show `"AI unable to parse link"` on the card; rate-limit (429), overloaded (529) and out-of-credits (402 / "credit balance too low") responses from Claude fall back to Google Gemini (`GEMINI_API_KEY`, same prompt); only if that also fails or is unconfigured does the card show `"Rate limit reached, retry"`.
 - Status, expiry & archive (FR-4): `status` (`active`, `completed`, `expired`, `redundant`) applies to all artifacts. Auto-expiry uses a Supabase Postgres RPC checking `deadline < now` (no AI, no live URL re-scraping). Inactive artifacts are hidden on all active pages and shown in a separate Archive view (no restore or permanent delete in MVP).
 - Notifications: push/email reminders are out of scope for MVP.
 
+### Session 2026-12-16: Claude migration, page reading, best guesses, navigation
+
+**AI provider**
+- Switched classification from Gemini to **Claude Haiku 5.5** (`claude-haiku-5-5`) via `@anthropic-ai/sdk` in `supabase/functions/process-artifact/classifier.ts`. Settings: `output_config.effort: 'low'` (simple classification), structured outputs (`output_config.format` JSON schema; all fields required, nullable dates via `anyOf`), `max_tokens: 4096`, 20 s timeout, 1 SDK retry. No `temperature` (Haiku 5.5 rejects non-default sampling params). Refusal and `max_tokens` stop reasons map to "AI unable to parse link".
+- **Gemini kept as fallback, not removed** (`gemini.ts`, `GEMINI_API_KEY` / `GEMINI_MODEL` secrets intentionally kept). It runs only when Claude returns 429 (rate limit or monthly spend cap), 529 (overloaded), 402 (`billing_error`), or a 400 whose message mentions "credit balance". Any other Claude error does not fall back. Both models share one prompt via `buildClassificationPrompt()` so behaviour stays identical. Logged as "Claude unavailable; falling back to Gemini."
+
+**How the AI sees a page (discoveries)**
+- Haiku has no tools; it only sees a snapshot built by the Edge Function: URL, note, capture time, timezone, topic list, page title, meta description, JSON-LD (up to 4,000 chars) and page text (up to 20,000 chars).
+- `html.ts` reads up to 1 MB of HTML, prefers `<main>` then `<article>` text (falls back to `<body>` minus nav/header/footer/aside/form if under 300 chars), keeps line breaks, decodes numeric entities. Fixed two bugs: tags whose quoted attributes contain `>` leaked markup (seen on Wikipedia), and a `<script>`/`<style>`/`<svg>` left unclosed at the 1 MB cut-off leaked ~15K chars of script code (Facebook pages exceed 1 MB).
+- **TikTok** pages are JavaScript shells (title is always "TikTok - Make Your Day", no text); TikTok's oEmbed no longer returns video captions. **Facebook** public pages expose only title/description to a plain fetch; posts, Instagram and LinkedIn are mostly behind login walls.
+- **Tavily fallback** (`tavily.ts`, `TAVILY_API_KEY` secret): when the direct fetch yields under 300 chars of text, call Tavily Extract with `extract_depth: 'advanced'` (basic failed on TikTok; advanced returned the full caption in ~10 s) and give Claude that text. Skipped if the key is unset; any failure falls back to current behaviour. Tradeoffs accepted: ~10 s extra on those links, Tavily credits, and saved URLs for those pages are sent to Tavily. Login-walled posts can still come back empty.
+- Not done (deferred): sending the redirect-resolved URL (`finalUrl`) to the prompt so short share links (`vm.tiktok.com`, `facebook.com/share/...`) show the username/post type; Android Web Share Target (`share_target` in the manifest) to receive the sharing app's caption text (not supported for iOS PWAs); screenshot + vision input.
+
+**Uncategorized: best guess or error (FR-5)**
+- Prompt now always asks for the closest user-defined topic, with `confidence` expressing certainty (use "Uncategorized" only when no topic is plausible). Previously low-confidence guesses were silently discarded, so social links just sat in Uncategorized with no explanation.
+- New column `artifacts.suggested_topic_id` (migration `20261216120000_artifact_suggested_topic.sql`, FK `on delete set null`, RLS insert/update ownership checks extended). Rules: medium/high confidence → file under topic; low → `Uncategorized` + suggestion; no match → `Uncategorized`, no suggestion. Retrying clears the old suggestion; choosing a topic by hand in the edit modal clears it.
+- Uncategorized cards always show one banner: blue "Best guess: <topic>" + **Confirm** (moves it to that topic); red "AI unable to parse link" + Retry; yellow "AI couldn't guess a topic" + Retry; yellow "Rate limit reached" + Retry. Sort order in Uncategorized: best guesses first, still-processing next, errors last.
+
+**Navigation & header UI**
+- Bottom bar (fixed, safe-area aware): left = icon-only back arrow to the inbox topic list (hidden when already on it; also clears search); centre = active item count (all screens); right = menu (opens upward). Per-view "Back to capture" buttons and the "All topics" link were removed. Tapping the logo/title goes to Capture.
+- Header: logo, "Inbox/Outbox" title and email stay. Search starts as an icon at the right; on hover or click it widens leftward (0.3 s ease-out) until 12 px from the logo, while the title and email fade out over the same 0.3 s ease-out (they must stay in sync; without the fade, email descenders peek under the box's rounded corner). Stays open while focused or non-empty; Esc clears.
+- Search: every typed word must appear in title, action item, note, URL or topic name; results replace the current screen; active items first, then newest; archived items show a status badge and no actions.
+
+**Workflow notes**
+- Deploy order when there is a migration: `supabase db push --remote --yes` → `supabase functions deploy process-artifact --yes` → `git push origin main` (Vercel deploys the frontend). Deploying the function before the migration would break every save.
+- Local `npm run dev` uses `.env.local`, which points at the **production** Supabase project; a fully local stack needs Docker (`supabase start`), which is not installed. `.claude/launch.json` is a local preview helper and is not committed.
+- Known minor gaps: menus inside `<main>` (e.g. Wikipedia's language list) still reach the AI; Facebook/TikTok topics rely on Tavily or the user's note.
