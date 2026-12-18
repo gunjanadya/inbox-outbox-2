@@ -37,7 +37,7 @@ export function AboutView() {
 
         <p className="mt-3 text-sm leading-relaxed text-fg-muted">
           I built Inbox/Outbox because I needed a better system of keeping track
-          of the links I collect to act on later than just texting them to
+          of the notes I collect to act on later than just texting them to
           myself. More sophisticated platforms for building a second brain exist,
           but I don&apos;t need a sophisticated platform. I need something as
           simple as possible that reduces my mental load and lets me focus on
