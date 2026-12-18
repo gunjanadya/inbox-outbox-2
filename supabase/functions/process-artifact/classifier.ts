@@ -108,7 +108,7 @@ Rules:
 4. Always give your best guess: set topic_name to the user-defined topic that fits best, even when you are unsure. Use "Uncategorized" only when none of the user-defined topics is even a plausible fit.
 5. Set confidence to "high", "medium", or "low" for how sure you are that topic_name is right. Use "low" when the guess rests on thin evidence (e.g. only a URL or a username). The app files low-confidence items under Uncategorized and shows your guess for the user to confirm.
 6. Dates:
-   - If there is an explicit event date/time, RSVP cutoff, application deadline, or listing deadline, set deadline_iso in ISO 8601 format (include timezone offset if known, or end-of-day 23:59:59 in ${params.timezone} when only a calendar date is given).
+   - If there is an explicit event date/time, RSVP cutoff, application deadline, or listing deadline, set deadline_iso in ISO 8601 format (the app keeps only the calendar date and sets the time to 23:59:59 in ${params.timezone}, so getting the right date matters most).
    - If artifact_kind is "job_posting" and you see when the job was posted (either an exact date or relative phrase like "Posted 3 days ago"), set posting_date_iso in ISO 8601 format based on Captured at (${params.capturedAtIso}). Otherwise leave posting_date_iso null.
    - If there is no deadline and it is not a job posting, set deadline_iso = null.`;
   return prompt;

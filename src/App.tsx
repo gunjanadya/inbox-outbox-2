@@ -22,6 +22,7 @@ import { OnboardingTopicsScreen } from './components/OnboardingTopicsScreen';
 import { CaptureLanding } from './components/CaptureLanding';
 import { InboxOverview, type InboxSelection } from './components/InboxOverview';
 import { EditArtifactModal } from './components/EditArtifactModal';
+import { PastDeadlineModal } from './components/PastDeadlineModal';
 import { TopicManager } from './components/TopicManager';
 import { ArchiveView } from './components/ArchiveView';
 import { AboutView } from './components/AboutView';
@@ -29,6 +30,18 @@ import { SearchBox } from './components/SearchBox';
 import { SearchResults } from './components/SearchResults';
 
 type AppView = 'capture' | 'inbox' | 'topics' | 'archive' | 'about';
+
+interface CompletedBanner {
+  key: string;
+  title: string;
+  artifactId: string;
+  previousStatus: ArtifactStatus;
+  /** Set on Undo: plays the exit animation, then the banner is removed. */
+  leaving?: boolean;
+}
+
+// Oldest banners drop off beyond this many, so a burst can't fill the screen.
+const MAX_COMPLETED_BANNERS = 4;
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -41,14 +54,12 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchExpanded, setSearchExpanded] = useState(false);
-  const [completedBanner, setCompletedBanner] = useState<{
-    key: number;
-    title: string;
-    artifactId: string;
-    previousStatus: ArtifactStatus;
-  } | null>(null);
-  // Pauses the banner's countdown while the pointer is on it or Undo has focus.
-  const [completedBannerPaused, setCompletedBannerPaused] = useState(false);
+  // Archived item whose deadline has passed, waiting on a new deadline before reactivating.
+  const [pastDeadlineArtifact, setPastDeadlineArtifact] = useState<Artifact | null>(null);
+  // "Marked complete" banners, newest first. Each has its own Undo.
+  const [completedBanners, setCompletedBanners] = useState<CompletedBanner[]>([]);
+  // Pauses every banner's countdown while the pointer is on one or Undo has focus.
+  const [completedBannersPaused, setCompletedBannersPaused] = useState(false);
   const [inboxSelection, setInboxSelection] = useState<InboxSelection>({ kind: 'overview' });
   const [editingArtifact, setEditingArtifact] = useState<Artifact | null>(null);
   const [loadingUserState, setLoadingUserState] = useState(false);
@@ -233,22 +244,29 @@ export function App() {
     void processArtifact(artifact.id);
   }
 
-  // Green "Marked complete" banner at the top. It hides when its CSS animation
-  // ends (see banner-in in index.css), which pauses while hovered or focused.
+  // Green "Marked complete" banners stack at the top: the newest enters at the
+  // top and pushes older ones down. Each hides when its CSS animation ends
+  // (see banner-in in index.css); the animations pause while one is hovered.
   function showCompletedBanner(artifact: Artifact, previousStatus: ArtifactStatus) {
-    setCompletedBannerPaused(false);
-    setCompletedBanner({
-      key: Date.now(),
+    setCompletedBannersPaused(false);
+    const banner: CompletedBanner = {
+      key: `${artifact.id}-${Date.now()}`,
       title: artifact.page_title || artifact.url,
       artifactId: artifact.id,
       previousStatus,
-    });
+    };
+    setCompletedBanners((prev) => [banner, ...prev].slice(0, MAX_COMPLETED_BANNERS));
   }
 
-  async function handleUndoComplete() {
-    if (!completedBanner) return;
-    const { artifactId, previousStatus } = completedBanner;
-    setCompletedBanner(null);
+  function dismissCompletedBanner(key: string) {
+    setCompletedBanners((prev) => prev.filter((b) => b.key !== key));
+  }
+
+  async function handleUndoComplete(banner: CompletedBanner) {
+    const { artifactId, previousStatus } = banner;
+    setCompletedBanners((prev) =>
+      prev.map((b) => (b.artifactId === artifactId ? { ...b, leaving: true } : b))
+    );
 
     const { data, error } = await supabase
       .from('artifacts')
@@ -287,6 +305,34 @@ export function App() {
         prev.map((a) => (a.id === artifactId ? (data as Artifact) : a))
       );
       showCompletedBanner(data as Artifact, previousStatus);
+    }
+  }
+
+  // Archive "Make Active". A past deadline would be re-expired on the next
+  // load, so those items ask for a new deadline (or none) first.
+  function handleMakeActive(artifact: Artifact) {
+    if (artifact.deadline && new Date(artifact.deadline).getTime() <= Date.now()) {
+      setPastDeadlineArtifact(artifact);
+      return;
+    }
+    reactivateArtifact(artifact.id).catch((err) => console.error('Make Active failed', err));
+  }
+
+  /** Sets status back to active; pass a deadline (or null) to change it too. */
+  async function reactivateArtifact(artifactId: string, deadline?: string | null) {
+    const changes: { status: ArtifactStatus; deadline?: string | null } = { status: 'active' };
+    if (deadline !== undefined) changes.deadline = deadline;
+
+    const { data, error } = await supabase
+      .from('artifacts')
+      .update(changes)
+      .eq('id', artifactId)
+      .select('*')
+      .single();
+
+    if (error) throw error;
+    if (data) {
+      setArtifacts((prev) => prev.map((a) => (a.id === artifactId ? (data as Artifact) : a)));
     }
   }
 
@@ -418,6 +464,7 @@ export function App() {
             onEditArtifact={(artifact) => setEditingArtifact(artifact)}
             onCompleteArtifact={handleCompleteArtifact}
             onRetryAi={processArtifact}
+            onMakeActive={handleMakeActive}
           />
         )}
 
@@ -455,6 +502,7 @@ export function App() {
           <ArchiveView
             artifacts={artifacts}
             topics={topics}
+            onMakeActive={handleMakeActive}
           />
         )}
 
@@ -463,37 +511,41 @@ export function App() {
         )}
       </div>
 
-      {completedBanner && (
-        <div
-          key={completedBanner.key}
-          role="status"
-          aria-live="polite"
-          onAnimationEnd={() => setCompletedBanner(null)}
-          style={{ animationPlayState: completedBannerPaused ? 'paused' : 'running' }}
-          className="animate-banner-in pointer-events-none fixed inset-x-0 top-0 z-40 flex justify-center px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]"
-        >
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-0 top-0 z-40 flex flex-col items-center gap-2 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]"
+      >
+        {completedBanners.map((banner) => (
           <div
-            onPointerEnter={() => setCompletedBannerPaused(true)}
-            onPointerLeave={() => setCompletedBannerPaused(false)}
-            onFocus={() => setCompletedBannerPaused(true)}
-            onBlur={() => setCompletedBannerPaused(false)}
-            className="pointer-events-auto flex w-full max-w-lg items-center gap-2 rounded-xl notice-success notice-floating px-3.5 py-2.5 text-sm"
+            key={banner.key}
+            onAnimationEnd={() => dismissCompletedBanner(banner.key)}
+            onPointerEnter={() => setCompletedBannersPaused(true)}
+            onPointerLeave={() => setCompletedBannersPaused(false)}
+            onFocus={() => setCompletedBannersPaused(true)}
+            onBlur={() => setCompletedBannersPaused(false)}
+            style={{
+              animationPlayState: completedBannersPaused && !banner.leaving ? 'paused' : 'running',
+            }}
+            className={`${
+              banner.leaving ? 'animate-banner-out pointer-events-none' : 'animate-banner-in pointer-events-auto'
+            } flex h-12 w-full max-w-lg shrink-0 items-center gap-2 rounded-xl notice-success notice-floating px-3.5 text-sm`}
           >
             <CheckCircle2 className="h-4 w-4 shrink-0 text-success-icon" />
             <span className="min-w-0 flex-1 truncate">
-              <span className="font-semibold">Marked complete:</span> {completedBanner.title}
+              <span className="font-semibold">Marked complete:</span> {banner.title}
             </span>
             <button
               type="button"
-              onClick={handleUndoComplete}
+              onClick={() => handleUndoComplete(banner)}
               className="inline-flex shrink-0 items-center gap-1 rounded-md btn-success px-2.5 py-1 text-xs"
             >
               <Undo2 className="h-3.5 w-3.5" />
               Undo
             </button>
           </div>
-        </div>
-      )}
+        ))}
+      </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page/90 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <div className="mx-auto grid max-w-lg grid-cols-3 items-center px-4 py-2.5">
@@ -613,6 +665,17 @@ export function App() {
           topics={topics}
           onClose={() => setEditingArtifact(null)}
           onSaved={handleArtifactUpdated}
+        />
+      )}
+
+      {pastDeadlineArtifact && (
+        <PastDeadlineModal
+          artifact={pastDeadlineArtifact}
+          onClose={() => setPastDeadlineArtifact(null)}
+          onReactivate={async (deadline) => {
+            await reactivateArtifact(pastDeadlineArtifact.id, deadline);
+            setPastDeadlineArtifact(null);
+          }}
         />
       )}
     </div>

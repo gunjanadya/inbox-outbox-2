@@ -86,21 +86,29 @@ html.dark {
   --color-danger-solid: var(--color-danger-icon);
   --color-danger-solid-hover: var(--color-red-700);
 
-  /* "Marked complete" banner: slides down, holds, fades out. The app removes
+  /* "Marked complete" banners: slide down, hold, fade out. The app removes
      it when the animation ends, and pauses it while pointed at or focused. */
   --animate-banner-in: banner-in 6s ease-out both;
 
+  /* Starts one banner-height-plus-gap above its slot (h-12 + gap-2), so as it
+     slides in, the banners below are pushed down smoothly. */
   @keyframes banner-in {
-    0% { opacity: 0; transform: translateY(-120%); }
-    5% { opacity: 1; transform: translateY(0); }
-    92% { opacity: 1; transform: translateY(0); }
-    100% { opacity: 0; transform: translateY(0); }
+    0% { opacity: 0; margin-top: -3.5rem; }
+    5% { opacity: 1; margin-top: 0; }
+    92% { opacity: 1; margin-top: 0; }
+    100% { opacity: 0; margin-top: 0; }
   }
 
-  @keyframes banner-hold {
-    0%, 92% { opacity: 1; }
-    100% { opacity: 0; }
+  /* Undo: two steps that never overlap. First the banner fades out in place
+     (0.2s), then its empty slot closes and banners below slide up (0.2s). */
+  --animate-banner-out: banner-out 0.4s both;
+
+  @keyframes banner-out {
+    0% { opacity: 1; margin-top: 0; animation-timing-function: ease-out; }
+    50% { opacity: 0; margin-top: 0; animation-timing-function: ease-in-out; }
+    100% { opacity: 0; margin-top: -3.5rem; }
   }
+
 }
 
 @layer base {
@@ -241,7 +249,20 @@ html.dark {
   @apply bg-danger-solid font-medium text-on-tone transition hover:bg-danger-solid-hover disabled:cursor-not-allowed disabled:opacity-60;
 }
 
+/* Reduced-motion versions. Kept outside @theme, which only outputs keyframes
+   that a theme animation variable uses. */
+@keyframes banner-hold {
+  0%, 92% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes banner-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* No slide; still needs an animation so the banner goes away when it ends. */
   .animate-banner-in { animation-name: banner-hold; }
+  .animate-banner-out { animation-name: banner-fade-out; }
 }

@@ -5,6 +5,7 @@ import { ArtifactCard } from './ArtifactCard';
 interface ArchiveViewProps {
   artifacts: Artifact[];
   topics: Topic[];
+  onMakeActive: (artifact: Artifact) => void;
 }
 
 type ArchiveFilter = 'all' | Exclude<ArtifactStatus, 'active'>;
@@ -16,7 +17,7 @@ const FILTERS: Array<{ id: ArchiveFilter; label: string }> = [
   { id: 'redundant', label: 'Redundant' },
 ];
 
-export function ArchiveView({ artifacts, topics }: ArchiveViewProps) {
+export function ArchiveView({ artifacts, topics, onMakeActive }: ArchiveViewProps) {
   const [filter, setFilter] = useState<ArchiveFilter>('all');
 
   const inactiveArtifacts = artifacts.filter((a) => a.status !== 'active');
@@ -67,6 +68,7 @@ export function ArchiveView({ artifacts, topics }: ArchiveViewProps) {
                 item.topic_id ? topicMap.get(item.topic_id) : 'Uncategorized'
               }
               showStatusBadge
+              onMakeActive={onMakeActive}
             />
           ))}
         </div>

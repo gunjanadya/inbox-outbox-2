@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { Loader2, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import {
-  fromLocalDateTimeInputValue,
-  toLocalDateTimeInputValue,
+  fromDateInputValue,
+  toDateInputValue,
 } from '../lib/dates';
 import { parseAndNormalizeUrl } from '../lib/url';
 import type { Artifact, ArtifactStatus, Topic } from '../types';
@@ -38,7 +38,7 @@ export function EditArtifactModal({
     artifact.topic_id ?? uncategorized?.id ?? ''
   );
   const [deadlineInput, setDeadlineInput] = useState(
-    toLocalDateTimeInputValue(artifact.deadline)
+    toDateInputValue(artifact.deadline)
   );
   const [status, setStatus] = useState<ArtifactStatus>(artifact.status);
   const [saving, setSaving] = useState(false);
@@ -59,9 +59,9 @@ export function EditArtifactModal({
       return;
     }
 
-    const nextDeadline = fromLocalDateTimeInputValue(deadlineInput);
+    const nextDeadline = fromDateInputValue(deadlineInput);
     if (deadlineInput.trim() && !nextDeadline) {
-      setError('Please enter a valid deadline date and time.');
+      setError('Please enter a valid due date.');
       return;
     }
 
@@ -240,7 +240,7 @@ export function EditArtifactModal({
                 htmlFor="edit-deadline"
                 className="text-xs font-medium text-fg-muted"
               >
-                Deadline
+                Due Date
               </label>
               {deadlineInput && (
                 <button
@@ -248,13 +248,13 @@ export function EditArtifactModal({
                   onClick={() => setDeadlineInput('')}
                   className="text-[11px] font-medium text-fg-subtle hover:text-fg"
                 >
-                  Clear deadline
+                  Clear Due Date
                 </button>
               )}
             </div>
             <input
               id="edit-deadline"
-              type="datetime-local"
+              type="date"
               value={deadlineInput}
               onChange={(e) => setDeadlineInput(e.target.value)}
               className="w-full rounded-lg field px-3 py-2 text-sm"

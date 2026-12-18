@@ -8,6 +8,7 @@ interface SearchResultsProps {
   onEditArtifact: (artifact: Artifact) => void;
   onCompleteArtifact: (artifactId: string) => Promise<void>;
   onRetryAi: (artifactId: string) => Promise<void>;
+  onMakeActive: (artifact: Artifact) => void;
 }
 
 /** Every word of the query must appear somewhere in the item (any order, any case). */
@@ -22,6 +23,7 @@ export function SearchResults({
   onEditArtifact,
   onCompleteArtifact,
   onRetryAi,
+  onMakeActive,
 }: SearchResultsProps) {
   const topicMap = new Map(topics.map((t) => [t.id, t.name]));
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -69,6 +71,7 @@ export function SearchResults({
                 onEdit={active ? onEditArtifact : undefined}
                 onComplete={active ? onCompleteArtifact : undefined}
                 onRetryAi={active ? onRetryAi : undefined}
+                onMakeActive={active ? undefined : onMakeActive}
               />
             );
           })}

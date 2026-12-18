@@ -61,7 +61,7 @@ An "action inbox" with three jobs:
 
 - Extract what the artifact is and what it's asking of me.
 - Infer the likely action item (e.g. apply, RSVP, add to calendar, reach out, build, write, read, buy, follow up). Propose a concrete action item in one sentence. Include this in the card that displays the artifact in the UI.
-- Extract hard dates and deadlines for each action item when present (event time, application close date). Not every artifact will have one. Deadlines for job postings are 2 weeks after the posting went up (or `capture_date + 14 days` if no posting date is visible). Deadlines will be at minimum 2 days after the date of capture (this rule supersedes all others: events, job postings, and all other artifacts with a deadline earlier than 2 days after capture are set to 2 days after capture).
+- Extract hard dates and deadlines for each action item when present (event time, application close date). Not every artifact will have one. Deadlines for job postings are 2 weeks after the posting went up (or `capture_date + 14 days` if no posting date is visible). Deadlines will be at minimum 2 days after the date of capture (this rule supersedes all others: events, job postings, and all other artifacts with a deadline earlier than 2 days after capture are set to 2 days after capture). Due dates are calendar dates with no time of day (see 2026-12-18 decisions).
 - Sort every item into a topic automatically, with manual correction available (FR-5).
 - Only medium- to high-confidence classifications are filed under a user-defined topic. Low-confidence items go to `Uncategorized`, but the AI's best-guess topic is kept and shown on the card with a one-tap **Confirm** button (see Decisions log).
 
@@ -107,7 +107,7 @@ An "action inbox" with three jobs:
 - Time-sensitive filter (FR-2): includes active items with deadlines within the next 3 calendar days in the user's local timezone.
 - Cards & editing (FR-4, FR-5): cards display page title, favicon, the AI-proposed one-sentence action item, due date on the bottom left, an icon-only Edit button opening a popup to edit all item details (topic, deadline, action item, note, URL, status), and a checkmark Complete button on the bottom right of active cards.
 - AI processing & reliability (FR-5): Anthropic Claude API (`claude-haiku-5-5` by default, configurable via `CLAUDE_MODEL` env var; key in `ANTHROPIC_API_KEY` secret) called asynchronously from Supabase Edge Functions via `@anthropic-ai/sdk`, using structured outputs (JSON schema). Capture inserts the artifact into Postgres immediately so it never fails silently, then triggers Claude asynchronously. Low-confidence topic classifications route to `Uncategorized`. Parse failures show `"AI unable to parse link"` on the card; rate-limit (429), overloaded (529) and out-of-credits (402 / "credit balance too low") responses from Claude fall back to Google Gemini (`GEMINI_API_KEY`, same prompt); only if that also fails or is unconfigured does the card show `"Rate limit reached, retry"`.
-- Status, expiry & archive (FR-4): `status` (`active`, `completed`, `expired`, `redundant`) applies to all artifacts. Auto-expiry uses a Supabase Postgres RPC checking `deadline < now` (no AI, no live URL re-scraping). Inactive artifacts are hidden on all active pages and shown in a separate Archive view (no restore or permanent delete in MVP).
+- Status, expiry & archive (FR-4): `status` (`active`, `completed`, `expired`, `redundant`) applies to all artifacts. Auto-expiry uses a Supabase Postgres RPC checking `deadline < now` (no AI, no live URL re-scraping). Inactive artifacts are hidden on all active pages and shown in a separate Archive view (no permanent delete in MVP; restore added 2026-12-18 via Make Active, see that session).
 - Notifications: push/email reminders are out of scope for MVP.
 
 ### Session 2026-12-16: Claude migration, page reading, best guesses, navigation
@@ -138,7 +138,7 @@ An "action inbox" with three jobs:
 - Local `npm run dev` uses `.env.local`, which points at the **production** Supabase project; a fully local stack needs Docker (`supabase start`), which is not installed. `.claude/launch.json` is a local preview helper and is not committed.
 - Known minor gaps: menus inside `<main>` (e.g. Wikipedia's language list) still reach the AI; Facebook/TikTok topics rely on Tavily or the user's note.
 
-### Session 2026-12-18: design tokens, completion banner, Undo
+### Session 2026-12-18: design tokens, completion banners, Undo, Make Active, date-only due dates
 
 **Styling system (applies to all UI work)**
 - All colors are semantic tokens defined once in `src/index.css` (`@theme` for light, `.dark` block for dark). Components use names like `bg-surface`, `text-fg-muted`, `border-line`, `bg-danger-soft`; they never use palette colors (`slate-*`, `emerald-*`…) or `dark:` color variants. To restyle, change a token value.
@@ -151,8 +151,30 @@ An "action inbox" with three jobs:
 
 **Completion feedback**
 - Marking an item complete (card checkmark or status change in the edit popup) shows a green, opaque "Marked complete: <title>" banner at the top with an **Undo** button. Undo sets the status back to what it was before (usually active); it does not revert other edits made in the same popup save.
-- The banner lasts 6 s (slide in, hold, fade); its lifetime is its CSS animation, which pauses while the pointer is on it or Undo has focus (JS pointer/focus events, not CSS `:hover`). Reduced-motion users get a fade-only version.
+- Each banner lasts 6 s (slide in, hold, fade); its lifetime is its CSS animation, which pauses while the pointer is on it or Undo has focus (JS pointer/focus events, not CSS `:hover`). Reduced-motion users get fade-only versions of the enter and exit animations. Gotcha: Tailwind's `@theme` only outputs `@keyframes` that a `--animate-*` theme variable uses, so the reduced-motion keyframes live outside `@theme` (the hold version was missing from the build until this was fixed, which would have left those banners on screen forever).
+- **Banners stack.** Completing several items in quick succession shows one banner per item: the newest enters at the top and pushes older ones down (its top margin animates from minus one banner height to 0, so banners have a fixed height, `h-12`, with an 8 px gap). Each keeps its own timer and Undo; pointing at any banner pauses them all. At most 4 show at once; the oldest drops off. Undoing an item animates its banner out in two steps that never overlap: it fades out in place (0.2 s), then its empty slot closes and the banners below slide up (0.2 s). Fading and sliding at the same time looked messy because banners overlapped mid-transition.
 - Known gap: if the Undo save fails (e.g. offline) the banner closes and the item stays completed with no message.
 
-**Testing note**
-- Local dev talks to production, so UI tests that save (complete, Undo) intercept `window.fetch` in the browser and fake the response; nothing is written.
+**Archive: Make Active (FR-4)**
+- On archived cards (Archive view and archived search results), the status tag is replaced by a **Make Active** button; the status (Completed / Expired / Redundant) moves to a colored chip in the card footer beside the topic, so the "All" filter still shows it.
+- Make Active sets the item back to `active` immediately, unless its due date has already passed. Then the auto-expiry RPC would re-expire it on the next load, so a popup (`PastDeadlineModal.tsx`, "Looks like this was due in the past.") asks first: **Set New Due Date** (date picker, prefilled with 2 days from today; today or later) or **Clear Due Date**. The user chose this popup over silently moving or clearing the date. Handler: `handleMakeActive` / `reactivateArtifact` in `App.tsx`.
+- No banner or Undo for Make Active (not requested); the card simply leaves the archive.
+
+**Due dates have no time (applies everywhere)**
+- **Wording:** the UI says "Due Date" everywhere, never "Deadline" (title case in labels and buttons: "Due Date", "New Due Date", "Clear Due Date", "Set New Due Date"; cards show "Due 12/31/2026"). Code and the database keep the `deadline` name.
+- A due date is a calendar date only. It is stored as 23:59:59 on that day in the owner's timezone and the UI never shows or asks for a time (date pickers are `type="date"`; helpers `toDateInputValue` / `fromDateInputValue` in `src/lib/dates.ts`).
+- AI due dates: `process-artifact` applies the 2-day minimum, then moves the result to 23:59:59 local on that day (`endOfLocalDayMs` in `rules.ts`, DST-aware, falls back to UTC for an unknown timezone). An event at 6 PM is therefore due that day and stays active until midnight.
+- Existing data: migration `20261218120000_due_dates_end_of_day.sql` moves every stored due date to 23:59:59 on the same local day (from `user_profiles.timezone`); it never moves a date earlier.
+- The past-due popup accepts today (end of today hasn't passed yet).
+- Popup copy: title "Looks like this was due in the past." (with period); "Clear Due Date" and "Set New Due Date" split the popup width 50/50 with centered text.
+
+**Testing notes**
+- Local dev talks to production, so UI tests that save (complete, Undo, Make Active, edit) intercept `window.fetch` in the browser: writes to `/rest/v1/artifacts` are answered with the current row (fetched by GET) merged with the request body, so the UI behaves normally and nothing is written. Reload afterwards to drop the fake local state.
+- The browser pane freezes CSS animations and throttles timers in a tab that isn't in front; bring the tab to the front before measuring animations. The pane's hover only fires `pointerenter` if the pointer actually moves onto the element (move it elsewhere first).
+- AI due-date rules have a standalone Node test (`endOfLocalDayMs` / `resolveDeadlineIso`: New York winter/summer/DST days, Kolkata, UTC, unknown timezone); Deno and Docker are not installed, so function code is type-checked with `tsc` on copies.
+
+**Open / not done (from this session)**
+- Failed Undo (e.g. offline) closes the banner silently; the item stays completed.
+- Make Active has no banner or Undo.
+- White text on the 600-shade tone buttons is below 4.5:1 contrast for amber, green and blue.
+- Reduced-motion banner animations were checked in the CSS build output only, not with the OS setting turned on.

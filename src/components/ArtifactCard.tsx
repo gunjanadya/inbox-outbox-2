@@ -8,6 +8,7 @@ import {
   Loader2,
   Pencil,
   RefreshCw,
+  RotateCcw,
   Sparkles,
 } from 'lucide-react';
 import type { Artifact } from '../types';
@@ -19,6 +20,8 @@ interface ArtifactCardProps {
   onComplete?: (artifactId: string) => Promise<void>;
   onRetryAi?: (artifactId: string) => Promise<void>;
   showStatusBadge?: boolean;
+  /** Archived items: replaces the status tag with a Make Active button (status moves to the footer). */
+  onMakeActive?: (artifact: Artifact) => void;
   /** Name of the AI's suggested topic, when the item has one. */
   suggestedTopicName?: string;
   onConfirmSuggestion?: (artifactId: string) => Promise<void>;
@@ -57,6 +60,7 @@ export function ArtifactCard({
   onComplete,
   onRetryAi,
   showStatusBadge = false,
+  onMakeActive,
   suggestedTopicName,
   onConfirmSuggestion,
   flagMissingSuggestion = false,
@@ -110,7 +114,18 @@ export function ArtifactCard({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {showStatusBadge && (
+          {showStatusBadge && onMakeActive && (
+            <button
+              type="button"
+              onClick={() => onMakeActive(artifact)}
+              className="inline-flex items-center gap-1 rounded-full btn-secondary bg-surface px-2.5 py-0.5 text-[11px]"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Make Active
+            </button>
+          )}
+
+          {showStatusBadge && !onMakeActive && (
             <span
               className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize ${
                 STATUS_BADGE_STYLES[artifact.status]
@@ -237,6 +252,15 @@ export function ArtifactCard({
           {topicName && (
             <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 font-medium text-fg-muted">
               {topicName}
+            </span>
+          )}
+          {showStatusBadge && onMakeActive && (
+            <span
+              className={`shrink-0 rounded-full px-2 py-0.5 font-medium capitalize ${
+                STATUS_BADGE_STYLES[artifact.status]
+              }`}
+            >
+              {artifact.status}
             </span>
           )}
           <span className="min-w-0 truncate">{artifact.url}</span>

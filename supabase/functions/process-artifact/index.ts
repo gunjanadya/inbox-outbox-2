@@ -135,7 +135,8 @@ export default {
       );
       const deadlineIso = resolveDeadlineIso(
         aiResult.data,
-        artifact.captured_at
+        artifact.captured_at,
+        timezone
       );
 
       const { data: updated, error: updateError } = await ctx.supabase

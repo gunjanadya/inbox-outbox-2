@@ -53,9 +53,50 @@ export function resolveTopicId(
   };
 }
 
+/** Offset of `timeZone` from UTC at instant `ms`, in milliseconds (e.g. -5h for New York in winter). */
+function timeZoneOffsetMs(ms: number, timeZone: string): number {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+      .formatToParts(new Date(ms))
+      .filter((p) => p.type !== 'literal')
+      .map((p) => [p.type, Number(p.value)])
+  );
+  const asUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+  return asUtc - Math.floor(ms / 1000) * 1000;
+}
+
+/**
+ * Due dates have no time of day: every due date is 23:59:59 on its calendar
+ * day in the user's timezone. Returns that instant for the day `ms` falls on.
+ */
+export function endOfLocalDayMs(ms: number, timeZone: string): number {
+  let tz = timeZone;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+  } catch {
+    tz = 'UTC';
+  }
+  const offset = timeZoneOffsetMs(ms, tz);
+  const local = new Date(ms + offset);
+  const endLocalAsUtc = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), 23, 59, 59);
+  // Re-check the offset at the target instant in case a DST change falls in between.
+  const guess = endLocalAsUtc - offset;
+  return endLocalAsUtc - timeZoneOffsetMs(guess, tz);
+}
+
 export function resolveDeadlineIso(
   classification: Classification,
-  capturedAtIso: string
+  capturedAtIso: string,
+  timeZone = 'UTC'
 ): string | null {
   const capturedMs = Date.parse(capturedAtIso);
   if (Number.isNaN(capturedMs)) return null;
@@ -78,5 +119,6 @@ export function resolveDeadlineIso(
     candidateMs = minDeadlineMs;
   }
 
-  return new Date(candidateMs).toISOString();
+  // No times on due dates: move to the end of that calendar day (never earlier).
+  return new Date(endOfLocalDayMs(candidateMs, timeZone)).toISOString();
 }

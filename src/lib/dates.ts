@@ -23,31 +23,33 @@ export function isWithinNextThreeCalendarDays(
   return deadline.getTime() >= now.getTime() && deadline.getTime() <= endOfWindow.getTime();
 }
 
-/**
- * Formats an ISO timestamp into `YYYY-MM-DDTHH:mm` in local time
- * for `<input type="datetime-local">`.
+/*
+ * Due dates have no time of day. They're stored as 23:59:59 local time on
+ * their calendar day and only the date is ever shown or edited.
  */
-export function toLocalDateTimeInputValue(iso: string | null): string {
+
+/** Formats an ISO timestamp as `YYYY-MM-DD` in local time, for `<input type="date">`. */
+export function toDateInputValue(iso: string | null): string {
   if (!iso) return '';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
 
   const pad = (n: number) => String(n).padStart(2, '0');
-  const year = date.getFullYear();
-  const month = pad(date.getMonth() + 1);
-  const day = pad(date.getDate());
-  const hours = pad(date.getHours());
-  const minutes = pad(date.getMinutes());
-  return `${year}-${month}-${day}T${hours}:${minutes}`;
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/**
- * Converts a `<input type="datetime-local">` value in local time to UTC ISO string.
- */
-export function fromLocalDateTimeInputValue(value: string): string | null {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const parsed = new Date(trimmed);
-  if (Number.isNaN(parsed.getTime())) return null;
-  return parsed.toISOString();
+/** Converts a `<input type="date">` value to an ISO string at 23:59:59 local time that day. */
+export function fromDateInputValue(value: string): string | null {
+  const match = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return null;
+  const [, y, m, d] = match.map(Number);
+  const endOfDay = new Date(y, m - 1, d, 23, 59, 59);
+  return Number.isNaN(endOfDay.getTime()) ? null : endOfDay.toISOString();
+}
+
+/** `YYYY-MM-DD` for today plus `days`, in local time. */
+export function dateInputValueFromToday(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return toDateInputValue(date.toISOString());
 }
