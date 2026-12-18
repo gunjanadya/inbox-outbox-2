@@ -423,8 +423,9 @@ export function App() {
   const archivedCount = artifacts.filter((a) => a.status !== 'active').length;
   const activeCount = artifacts.length - archivedCount;
   const searching = searchQuery.trim().length > 0;
-  // Hide "Back to topics" only when the inbox's topic list is already showing.
+  // "All Topics" is hidden on the landing (capture) page and when the topic list is already showing.
   const onTopicList = view === 'inbox' && inboxSelection.kind === 'overview' && !searching;
+  const showAllTopics = !onTopicList && !(view === 'capture' && !searching);
 
   return (
     <div className="min-h-screen bg-page px-4 pt-8 pb-28 sm:pt-10">
@@ -551,15 +552,14 @@ export function App() {
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page/90 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <div className="mx-auto grid max-w-lg grid-cols-3 items-center px-4 py-2.5">
           <div>
-            {!onTopicList && (
+            {showAllTopics && (
               <button
                 type="button"
                 onClick={() => navigateTo('inbox')}
-                aria-label="Back to topics"
-                title="Back to topics"
-                className="inline-flex items-center rounded-lg btn-icon p-2"
+                className="inline-flex items-center gap-1.5 rounded-lg btn-icon px-2.5 py-2 text-xs font-medium"
               >
                 <ArrowLeft className="h-4 w-4" />
+                All Topics
               </button>
             )}
           </div>
