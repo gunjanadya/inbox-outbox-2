@@ -18,6 +18,8 @@ export interface TopicOption {
 
 export interface Classification {
   can_parse: boolean;
+  /** Short title; used as the card title for text-only notes and pages with no title. */
+  title: string;
   artifact_kind: ArtifactKind;
   action_item: string;
   topic_name: string;
@@ -36,6 +38,7 @@ const RESPONSE_SCHEMA = {
   type: 'object',
   properties: {
     can_parse: { type: 'boolean' },
+    title: { type: 'string' },
     artifact_kind: {
       type: 'string',
       enum: [
@@ -55,6 +58,7 @@ const RESPONSE_SCHEMA = {
   },
   required: [
     'can_parse',
+    'title',
     'artifact_kind',
     'action_item',
     'topic_name',
@@ -66,7 +70,8 @@ const RESPONSE_SCHEMA = {
 };
 
 export interface ClassifyParams {
-  url: string;
+  /** Null for a text-only note (nothing was fetched). */
+  url: string | null;
   note: string | null;
   capturedAtIso: string;
   timezone: string;
@@ -83,8 +88,8 @@ export function buildClassificationPrompt(params: ClassifyParams): string {
     )
     .join('\n');
 
-  const prompt = `You are the organizer for Inbox/Outbox, a personal action-inbox app.
-Analyze the captured URL, optional user note, and fetched webpage metadata, then return structured JSON.
+  const context = params.url
+    ? `Analyze the captured URL, optional user note, and fetched webpage metadata, then return structured JSON.
 
 Context:
 - Captured at: ${params.capturedAtIso}
@@ -95,7 +100,16 @@ Context:
 - Page title: ${params.metadata.pageTitle || '(none)'}
 - Meta description: ${params.metadata.metaDescription || '(none)'}
 - Structured JSON-LD: ${params.metadata.jsonLdSnippets || '(none)'}
-- Page text excerpt: ${params.metadata.bodyText || '(unavailable — page blocked or empty)'}
+- Page text excerpt: ${params.metadata.bodyText || '(unavailable — page blocked or empty)'}`
+    : `This item is a text-only note the user typed (there is no URL or web page). Analyze the note the same way you would a saved link, then return structured JSON.
+
+Context:
+- Captured at: ${params.capturedAtIso}
+- User local timezone: ${params.timezone}
+- Note text: ${params.note ?? '(empty)'}`;
+
+  const prompt = `You are the organizer for Inbox/Outbox, a personal action-inbox app.
+${context}
 
 User-defined topics:
 ${userTopics || '(none defined)'}
@@ -110,7 +124,8 @@ Rules:
 6. Dates:
    - If there is an explicit event date/time, RSVP cutoff, application deadline, or listing deadline, set deadline_iso in ISO 8601 format (the app keeps only the calendar date and sets the time to 23:59:59 in ${params.timezone}, so getting the right date matters most).
    - If artifact_kind is "job_posting" and you see when the job was posted (either an exact date or relative phrase like "Posted 3 days ago"), set posting_date_iso in ISO 8601 format based on Captured at (${params.capturedAtIso}). Otherwise leave posting_date_iso null.
-   - If there is no deadline and it is not a job posting, set deadline_iso = null.`;
+   - If there is no deadline and it is not a job posting, set deadline_iso = null.
+7. Set title to a short, specific title for the item (at most 8 words, no trailing period). For a text-only note, summarize what the note is about (e.g. "Dentist appointment reminder", "Gift ideas for Mom"). For a link, give a clean title for the page.`;
   return prompt;
 }
 
@@ -139,7 +154,7 @@ export async function classifyArtifact(params: ClassifyParams): Promise<Classify
 
     if (response.stop_reason === 'refusal') {
       console.warn('Claude declined request:', response.stop_details);
-      return { status: 'parse_failed', message: 'AI unable to parse link' };
+      return { status: 'parse_failed', message: 'AI unable to parse note' };
     }
     if (response.stop_reason === 'max_tokens') {
       console.error('Claude hit max_tokens before finishing JSON.');
@@ -165,8 +180,8 @@ export async function classifyArtifact(params: ClassifyParams): Promise<Classify
     }
 
     if (!parsed.can_parse || !parsed.action_item.trim()) {
-      console.warn('Claude marked link unparseable:', { url: params.url, parsed });
-      return { status: 'parse_failed', message: 'AI unable to parse link' };
+      console.warn('Claude marked note unparseable:', { url: params.url, parsed });
+      return { status: 'parse_failed', message: 'AI unable to parse note' };
     }
 
     return { status: 'ok', data: parsed };
@@ -195,7 +210,7 @@ export async function classifyArtifact(params: ClassifyParams): Promise<Classify
     console.error('Claude request/parse threw error:', err);
     return {
       status: 'parse_failed',
-      message: err instanceof Error ? err.message : 'AI unable to parse link',
+      message: err instanceof Error ? err.message : 'AI unable to parse note',
     };
   }
 }

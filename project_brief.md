@@ -55,7 +55,7 @@ An "action inbox" with three jobs:
 **Capture**
 
 - Landing page is the primary capture surface for MVP (share sheet / browser action deferred post-MVP).
-- Accepts a URL with zero required metadata; a second text box allows an optional note. Non-URL submissions are rejected with validation.
+- Accepts a link, a text-only note, or both in one box, with zero required metadata. Only the first link is used as the item's URL; the rest is the note.
 
 **Organize (AI)**
 
@@ -101,7 +101,7 @@ An "action inbox" with three jobs:
 - Accounts & Auth (FR-6, TR-2): Supabase Auth with open self-signup (no allowlist) and email confirmation disabled for MVP; stored credentials for multiple users (<10 expected).
 - Database & storage (FR-7, TR-1): Supabase PostgreSQL (Free Tier $0/month; Pro $25/month if needed to avoid 7-day inactivity pause) enforcing per-user isolation via Row Level Security (`auth.uid()`).
 - Free-tier acceptance (TR-1): starting on Vercel and Supabase Free Tiers. AI calls are billed per token on the Anthropic API (Claude Haiku 5.5: $0.10 / $0.50 per MTok input/output, prompts under 100K tokens); Tavily page rendering uses its free monthly credit allowance; Gemini is only a fallback.
-- Landing page & capture (FR-1): post-signup onboarding prompts new users to set initial topics (names only, no topic descriptions on initial setup). Post-setup landing page has a URL input box, a second optional note box, a "Send to inbox" button, and a "View inbox" button. Non-URL input is rejected with validation; duplicate active URLs show a warning with a "Save anyway" button.
+- Landing page & capture (FR-1): post-signup onboarding prompts new users to set initial topics (names only, no topic descriptions on initial setup). The landing page has one 5-line box for a link, a note, or both, plus "Send to inbox" and "View inbox" buttons. Text-only notes (no link) are supported since 2026-12-18 (see that session). Duplicate active links show a warning with a "Save anyway" button.
 - Topics & management (FR-3, FR-5): each item belongs to one topic only; `Uncategorized` is a permanent system default topic; new users define their topic list themselves (not invented by the LLM). Creating, renaming, deleting topics (moving items to `Uncategorized`), and adding optional topic descriptions live in a separate tucked-away menu alongside Archive, not on the main landing page.
 - Navigation & Inbox view (FR-2, FR-3): "View inbox" opens an overview list first (the "topic list") where the user picks "Time-Sensitive" or a specific topic to view its cards. Entering the inbox always starts at the topic list.
 - Time-sensitive filter (FR-2): includes active items with due dates within the next 3 calendar days in the user's local timezone.
@@ -167,6 +167,18 @@ An "action inbox" with three jobs:
 - Existing data: migration `20261218120000_due_dates_end_of_day.sql` moves every stored due date to 23:59:59 on the same local day (from `user_profiles.timezone`); it never moves a date earlier.
 - The past-due popup accepts today (end of today hasn't passed yet).
 - Popup copy: title "Looks like this was due in the past." (with period); "Clear Due Date" and "Set New Due Date" split the popup width 50/50 with centered text.
+
+**Text-only notes and one capture box (2026-12-18)**
+- Capture is a single 5-line textarea ("Paste a link, type a note, or both..."); the separate optional note box is gone. Enter adds a line; Cmd/Ctrl+Enter saves.
+- On save, `splitCaptureText` (`src/lib/url.ts`) takes the **first** link as the item's URL; everything else, including any later links, becomes the note. Links are `http(s)://…`, `www.…`, or a bare host with a common TLD (`example.com/jobs`), so words like "node.js" or "e.g." and email addresses are not treated as links. Trailing sentence punctuation and unbalanced `)` are trimmed off the link.
+- With no link, the item is a text-only note: `url` and `normalized_url` are null (migration `20261218150000_text_only_notes.sql` made them nullable and requires a URL or non-blank note). No duplicate check for text-only notes.
+- The AI classifies a text-only note like a link (action item, topic, best guess, due date) from the note text alone; no page fetch or Tavily. The prompt now also returns a short `title` (≤8 words), stored in `page_title` for text-only notes and used for links only when the page gives no title (pages that fail to load still fall back to the hostname, as before).
+- Cards: text-only notes show a note icon instead of a favicon, are not clickable, show the note text (up to 4 lines) and no URL line. Until the AI titles it, the title is the note's first line (`artifactTitle` in `src/lib/artifact.ts`). The edit popup's URL field is optional and the note field is a textarea.
+- **Wording:** the UI calls each item a "note", never a "link" ("Capture a note", "AI unable to parse note", "sort your notes"). "Link" is kept only where it means the URL itself ("paste a link", "This link is already active"). The About page's personal story still says "links" (left as the user's own words).
+
+**Error reporting**
+- Failed saves on the capture screen keep the general message ("Failed to save note. Please try again.") followed by a **Report the Problem** link. It opens a draft email (mailto) with subject "Inbox/Outbox problem: Saving a note" and a body holding the error message/code/details, whether the note had a link, the time, page and browser. It never includes the note's text. Helper: `problemReportHref` in `src/lib/report.ts`, reusable for other errors.
+- The recipient comes from `VITE_SUPPORT_EMAIL` (set in `.env.local` and in Vercel's environment variables; listed empty in `.env.example`). When unset, the link is hidden. The address is kept out of the code on purpose. Validation messages (e.g. empty box) don't get the link.
 
 **Testing notes**
 - Local dev talks to production, so UI tests that save (complete, Undo, Make Active, edit) intercept `window.fetch` in the browser: writes to `/rest/v1/artifacts` are answered with the current row (fetched by GET) merged with the request body, so the UI behaves normally and nothing is written. Reload afterwards to drop the fake local state.

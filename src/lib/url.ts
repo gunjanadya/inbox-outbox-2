@@ -97,3 +97,61 @@ export function parseAndNormalizeUrl(
     normalizedUrl: normalized,
   };
 }
+
+export interface SplitCapture {
+  /** The first link in the text, or null when there is none. */
+  url: ParsedUrlResult | null;
+  /** Everything else (later links stay here), or null when empty. */
+  note: string | null;
+}
+
+// Bare hosts ("example.com/jobs") only count as links with a common TLD, so
+// words like "node.js" or "e.g." in a note aren't mistaken for links.
+const COMMON_TLDS = new Set([
+  'com', 'org', 'net', 'edu', 'gov', 'io', 'co', 'ai', 'app', 'dev', 'me',
+  'ly', 'gl', 'gg', 'tv', 'fm', 'us', 'uk', 'ca', 'au', 'de', 'fr', 'in',
+  'info', 'biz', 'xyz', 'site', 'blog', 'news', 'shop', 'store', 'page', 'link',
+]);
+
+const URL_TOKEN = /(?:https?:\/\/|www\.)[^\s<>"]+|\b[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.([a-zA-Z]{2,})(?:[/?#][^\s<>"]*)?/gi;
+
+/** Trims sentence punctuation that follows a link ("see example.com." or "(example.com)"). */
+function trimTrailingPunctuation(token: string): string {
+  let t = token.replace(/[.,;:!?'"’”]+$/, '');
+  while (t.endsWith(')') && (t.match(/\(/g)?.length ?? 0) < (t.match(/\)/g)?.length ?? 0)) {
+    t = t.slice(0, -1).replace(/[.,;:!?'"’”]+$/, '');
+  }
+  return t;
+}
+
+/**
+ * Splits free text from the capture box into its first link and the note.
+ * Only the first link is used; any later links stay in the note as text.
+ */
+export function splitCaptureText(raw: string): SplitCapture {
+  const text = raw.replace(/\r\n?/g, '\n');
+  for (const match of text.matchAll(URL_TOKEN)) {
+    const isBare = !/^(https?:\/\/|www\.)/i.test(match[0]);
+    if (isBare && !COMMON_TLDS.has((match[1] ?? '').toLowerCase())) continue;
+    // Skip the domain part of an email address.
+    if (isBare && match.index! > 0 && text[match.index! - 1] === '@') continue;
+
+    const token = trimTrailingPunctuation(match[0]);
+    const parsed = parseAndNormalizeUrl(token);
+    if (!parsed.valid) continue;
+
+    const rest = text.slice(0, match.index) + text.slice(match.index! + token.length);
+    return { url: parsed, note: tidyNote(rest) };
+  }
+  return { url: null, note: tidyNote(text) };
+}
+
+function tidyNote(text: string): string | null {
+  const tidy = text
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return tidy || null;
+}

@@ -25,8 +25,9 @@ export interface Topic {
 export interface Artifact {
   id: string;
   user_id: string;
-  url: string;
-  normalized_url: string;
+  /** Null for a text-only note. */
+  url: string | null;
+  normalized_url: string | null;
   note: string | null;
   page_title: string | null;
   favicon_url: string | null;

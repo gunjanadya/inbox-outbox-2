@@ -10,8 +10,10 @@ import {
   RefreshCw,
   RotateCcw,
   Sparkles,
+  StickyNote,
 } from 'lucide-react';
 import type { Artifact } from '../types';
+import { artifactTitle } from '../lib/artifact';
 
 interface ArtifactCardProps {
   artifact: Artifact;
@@ -91,16 +93,24 @@ export function ArtifactCard({
     <article className="rounded-2xl card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <a
-            href={artifact.url}
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center gap-2 text-sm font-medium text-fg hover:underline"
-          >
-            <Favicon src={artifact.favicon_url} />
-            <span className="truncate">{artifact.page_title || artifact.url}</span>
-            <ExternalLink className="h-3.5 w-3.5 shrink-0 text-fg-faint" />
-          </a>
+          {artifact.url ? (
+            <a
+              href={artifact.url}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-2 text-sm font-medium text-fg hover:underline"
+            >
+              <Favicon src={artifact.favicon_url} />
+              <span className="truncate">{artifactTitle(artifact)}</span>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-fg-faint" />
+            </a>
+          ) : (
+            // Text-only note: no page to open.
+            <div className="flex items-center gap-2 text-sm font-medium text-fg">
+              <StickyNote className="h-4 w-4 shrink-0 text-fg-faint" />
+              <span className="truncate">{artifactTitle(artifact)}</span>
+            </div>
+          )}
 
           {artifact.action_item && (
             <p className="mt-1.5 text-xs leading-relaxed text-fg-muted">
@@ -108,9 +118,16 @@ export function ArtifactCard({
             </p>
           )}
 
-          {artifact.note && (
-            <p className="mt-1 text-xs text-fg-subtle">Note: {artifact.note}</p>
-          )}
+          {artifact.note &&
+            // A one-line note already used as the title isn't repeated below it.
+            artifact.note.trim() !== artifactTitle(artifact) &&
+            (artifact.url ? (
+              <p className="mt-1 text-xs text-fg-subtle">Note: {artifact.note}</p>
+            ) : (
+              <p className="mt-1 line-clamp-4 whitespace-pre-line text-xs text-fg-subtle">
+                {artifact.note}
+              </p>
+            ))}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
@@ -170,7 +187,7 @@ export function ArtifactCard({
         <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg notice-danger px-2.5 py-1.5 text-xs">
           <span className="inline-flex items-center gap-1.5 font-medium">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-            AI unable to parse link
+            AI unable to parse note
           </span>
           <button
             type="button"
@@ -263,7 +280,7 @@ export function ArtifactCard({
               {artifact.status}
             </span>
           )}
-          <span className="min-w-0 truncate">{artifact.url}</span>
+          {artifact.url && <span className="min-w-0 truncate">{artifact.url}</span>}
         </div>
 
         {onComplete && (

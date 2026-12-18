@@ -22,6 +22,7 @@ import { OnboardingTopicsScreen } from './components/OnboardingTopicsScreen';
 import { CaptureLanding } from './components/CaptureLanding';
 import { InboxOverview, type InboxSelection } from './components/InboxOverview';
 import { EditArtifactModal } from './components/EditArtifactModal';
+import { artifactTitle } from './lib/artifact';
 import { PastDeadlineModal } from './components/PastDeadlineModal';
 import { TopicManager } from './components/TopicManager';
 import { ArchiveView } from './components/ArchiveView';
@@ -204,7 +205,7 @@ export function App() {
 
       if (error || !data?.artifact) {
         console.error('process-artifact invoke error:', error, data);
-        throw new Error(error?.message || data?.error || 'AI unable to parse link');
+        throw new Error(error?.message || data?.error || 'AI unable to parse note');
       }
 
       setArtifacts((prev) =>
@@ -216,7 +217,7 @@ export function App() {
         .from('artifacts')
         .update({
           ai_status: 'parse_failed',
-          ai_error: 'AI unable to parse link',
+          ai_error: 'AI unable to parse note',
         })
         .eq('id', artifactId);
 
@@ -226,7 +227,7 @@ export function App() {
             ? {
                 ...a,
                 ai_status: 'parse_failed',
-                ai_error: 'AI unable to parse link',
+                ai_error: 'AI unable to parse note',
               }
             : a
         )
@@ -251,7 +252,7 @@ export function App() {
     setCompletedBannersPaused(false);
     const banner: CompletedBanner = {
       key: `${artifact.id}-${Date.now()}`,
-      title: artifact.page_title || artifact.url,
+      title: artifactTitle(artifact),
       artifactId: artifact.id,
       previousStatus,
     };

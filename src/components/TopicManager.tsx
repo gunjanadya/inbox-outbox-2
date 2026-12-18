@@ -146,7 +146,7 @@ export function TopicManager({
       <section className="rounded-2xl card p-5">
         <h2 className="text-base font-semibold text-fg">Manage topics</h2>
         <p className="mt-1 text-xs text-fg-subtle">
-          Add optional descriptions to help AI sort links more accurately. Deleting a
+          Add optional descriptions to help AI sort notes more accurately. Deleting a
           topic moves its items to Uncategorized.
         </p>
 

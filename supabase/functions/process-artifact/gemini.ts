@@ -13,6 +13,7 @@ const RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {
     can_parse: { type: 'BOOLEAN' },
+    title: { type: 'STRING' },
     artifact_kind: {
       type: 'STRING',
       enum: [
@@ -35,6 +36,7 @@ const RESPONSE_SCHEMA = {
   },
   required: [
     'can_parse',
+    'title',
     'artifact_kind',
     'action_item',
     'topic_name',
@@ -130,8 +132,8 @@ export async function classifyArtifactWithGemini(
     }
 
     if (!parsed.can_parse || !parsed.action_item.trim()) {
-      console.warn('Gemini marked link unparseable:', { url: params.url, parsed });
-      return { status: 'parse_failed', message: 'AI unable to parse link' };
+      console.warn('Gemini marked note unparseable:', { url: params.url, parsed });
+      return { status: 'parse_failed', message: 'AI unable to parse note' };
     }
 
     return { status: 'ok', data: parsed };
@@ -139,7 +141,7 @@ export async function classifyArtifactWithGemini(
     console.error('Gemini request/parse threw error:', err);
     return {
       status: 'parse_failed',
-      message: err instanceof Error ? err.message : 'AI unable to parse link',
+      message: err instanceof Error ? err.message : 'AI unable to parse note',
     };
   }
 }

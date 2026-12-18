@@ -1,6 +1,6 @@
 import '@supabase/functions-js/edge-runtime.d.ts';
 import { withSupabase } from '@supabase/server';
-import { fetchPageMetadata } from './html.ts';
+import { fetchPageMetadata, type FetchedPageMetadata } from './html.ts';
 import { extractWithTavily, needsRenderedFallback } from './tavily.ts';
 import { classifyArtifactWithGemini, geminiFallbackAvailable } from './gemini.ts';
 import { classifyArtifact, type TopicOption } from './classifier.ts';
@@ -56,11 +56,14 @@ export default {
         .update({ ai_status: 'pending', ai_error: null, suggested_topic_id: null })
         .eq('id', artifact.id);
 
-      const metadata = await fetchPageMetadata(artifact.url);
+      // Text-only notes have no page to read; the AI works from the note alone.
+      const metadata: FetchedPageMetadata = artifact.url
+        ? await fetchPageMetadata(artifact.url)
+        : { fetchOk: false, finalUrl: '', pageTitle: '', faviconUrl: '', metaDescription: '', jsonLdSnippets: '', bodyText: '' };
 
       // JavaScript-built or script-only pages come back nearly empty; have
       // Tavily render them so Claude sees the actual content.
-      if (needsRenderedFallback(metadata)) {
+      if (artifact.url && needsRenderedFallback(metadata)) {
         const rendered = await extractWithTavily(metadata.finalUrl || artifact.url);
         if (rendered) {
           metadata.bodyText = rendered;
@@ -117,7 +120,7 @@ export default {
             topic_id: artifact.topic_id ?? uncategorized?.id ?? null,
             ai_status: 'parse_failed',
             ai_confidence: 'low',
-            ai_error: 'AI unable to parse link',
+            ai_error: 'AI unable to parse note',
           })
           .eq('id', artifact.id)
           .select('*')
@@ -142,7 +145,8 @@ export default {
       const { data: updated, error: updateError } = await ctx.supabase
         .from('artifacts')
         .update({
-          page_title: metadata.pageTitle || artifact.page_title || null,
+          // A page's own title wins; the AI's title covers text-only notes and untitled pages.
+          page_title: metadata.pageTitle || aiResult.data.title?.trim() || artifact.page_title || null,
           favicon_url: metadata.faviconUrl || artifact.favicon_url || null,
           action_item: aiResult.data.action_item.trim(),
           topic_id: topicId,

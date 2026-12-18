@@ -30,7 +30,7 @@ export function EditArtifactModal({
 }: EditArtifactModalProps) {
   const uncategorized = topics.find((t) => t.is_system) ?? null;
 
-  const [url, setUrl] = useState(artifact.url);
+  const [url, setUrl] = useState(artifact.url ?? '');
   const [pageTitle, setPageTitle] = useState(artifact.page_title ?? '');
   const [actionItem, setActionItem] = useState(artifact.action_item ?? '');
   const [note, setNote] = useState(artifact.note ?? '');
@@ -53,9 +53,14 @@ export function EditArtifactModal({
     e.preventDefault();
     setError(null);
 
-    const parsedUrl = parseAndNormalizeUrl(url);
-    if (!parsedUrl.valid) {
+    // The link is optional (text-only notes), but a note needs a link or text.
+    const parsedUrl = url.trim() ? parseAndNormalizeUrl(url) : null;
+    if (parsedUrl && !parsedUrl.valid) {
       setError(parsedUrl.error);
+      return;
+    }
+    if (!parsedUrl && !note.trim()) {
+      setError('Add a link or some note text.');
       return;
     }
 
@@ -71,8 +76,8 @@ export function EditArtifactModal({
       const { data, error: updateError } = await supabase
         .from('artifacts')
         .update({
-          url: parsedUrl.url,
-          normalized_url: parsedUrl.normalizedUrl,
+          url: parsedUrl ? parsedUrl.url : null,
+          normalized_url: parsedUrl ? parsedUrl.normalizedUrl : null,
           page_title: pageTitle.trim() || null,
           action_item: actionItem.trim() || null,
           note: note.trim() || null,
@@ -90,7 +95,7 @@ export function EditArtifactModal({
       onSaved(data as Artifact);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Failed to save artifact changes.'
+        err instanceof Error ? err.message : 'Failed to save note changes.'
       );
     } finally {
       setSaving(false);
@@ -152,6 +157,7 @@ export function EditArtifactModal({
               type="url"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
+              placeholder="Optional"
               className="w-full rounded-lg field px-3 py-2 text-sm"
             />
           </div>
@@ -180,9 +186,9 @@ export function EditArtifactModal({
             >
               Note
             </label>
-            <input
+            <textarea
               id="edit-note"
-              type="text"
+              rows={3}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Optional note"

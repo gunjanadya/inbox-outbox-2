@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { CalendarClock, Loader2, X } from 'lucide-react';
 import type { Artifact } from '../types';
+import { artifactTitle } from '../lib/artifact';
 import { dateInputValueFromToday, fromDateInputValue } from '../lib/dates';
 
 interface PastDeadlineModalProps {
@@ -21,7 +22,7 @@ export function PastDeadlineModal({ artifact, onClose, onReactivate }: PastDeadl
   const [saving, setSaving] = useState<'set' | 'clear' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const title = artifact.page_title || artifact.url;
+  const title = artifactTitle(artifact);
   const wasDue = artifact.deadline ? new Date(artifact.deadline).toLocaleDateString() : '';
 
   async function save(kind: 'set' | 'clear', deadline: string | null) {

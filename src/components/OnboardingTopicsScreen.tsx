@@ -64,7 +64,7 @@ export function OnboardingTopicsScreen({
     }
 
     if (finalTopics.length === 0) {
-      setError('Add at least one topic so AI knows how to sort your links.');
+      setError('Add at least one topic so AI knows how to sort your notes.');
       return;
     }
 
@@ -118,7 +118,7 @@ export function OnboardingTopicsScreen({
           <div>
             <h1 className="text-lg font-semibold text-fg">Set up your topics</h1>
             <p className="mt-1 text-sm text-fg-subtle">
-              Add the topics you want your captured links sorted into (for example: Jobs,
+              Add the topics you want your captured notes sorted into (for example: Jobs,
               Events, Apartments, Crafts). You can edit these later anytime.
             </p>
           </div>

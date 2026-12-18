@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, Send, ArrowRight } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { parseAndNormalizeUrl } from '../lib/url';
+import { splitCaptureText } from '../lib/url';
+import { problemReportHref } from '../lib/report';
 import type { Artifact } from '../types';
 
 interface DuplicateMatch {
@@ -25,16 +26,26 @@ export function CaptureLanding({
   onArtifactCreated,
   onViewInbox,
 }: CaptureLandingProps) {
-  const [urlInput, setUrlInput] = useState('');
-  const [noteInput, setNoteInput] = useState('');
+  // One box for a link, a note, or both; split apart on save.
+  const [captureInput, setCaptureInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  // Set only for failed saves: a mailto link with the error details.
+  const [reportHref, setReportHref] = useState<string | null>(null);
+
+  function showSaveError(err: unknown, hadLink: boolean) {
+    console.error('Saving a note failed:', err);
+    setValidationError('Failed to save note. Please try again.');
+    setReportHref(
+      problemReportHref('Saving a note', err, [`Note had a link: ${hadLink ? 'yes' : 'no'}`])
+    );
+  }
   const [duplicateMatch, setDuplicateMatch] = useState<DuplicateMatch | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   async function insertArtifact(
-    url: string,
-    normalizedUrl: string,
+    url: string | null,
+    normalizedUrl: string | null,
     note: string | null
   ) {
     const { data, error } = await supabase
@@ -55,8 +66,7 @@ export function CaptureLanding({
 
     const created = data as Artifact;
     onArtifactCreated(created);
-    setUrlInput('');
-    setNoteInput('');
+    setCaptureInput('');
     setDuplicateMatch(null);
     setValidationError(null);
     setSavedNotice('Saved to inbox! Organizing in the background...');
@@ -65,18 +75,24 @@ export function CaptureLanding({
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setValidationError(null);
+    setReportHref(null);
     setSavedNotice(null);
 
-    const parsed = parseAndNormalizeUrl(urlInput);
-    if (!parsed.valid) {
+    const { url: parsed, note: trimmedNote } = splitCaptureText(captureInput);
+    if (!parsed && !trimmedNote) {
       setDuplicateMatch(null);
-      setValidationError(parsed.error);
+      setValidationError('Type a note or paste a link to capture.');
       return;
     }
 
-    const trimmedNote = noteInput.trim() || null;
     setSubmitting(true);
     try {
+      if (!parsed) {
+        // Text-only note: nothing to compare for duplicates.
+        await insertArtifact(null, null, trimmedNote);
+        return;
+      }
+
       const { data: existing, error: dupError } = await supabase
         .from('artifacts')
         .select('id, url, captured_at')
@@ -101,9 +117,7 @@ export function CaptureLanding({
 
       await insertArtifact(parsed.url, parsed.normalizedUrl, trimmedNote);
     } catch (err) {
-      setValidationError(
-        err instanceof Error ? err.message : 'Failed to save link. Please try again.'
-      );
+      showSaveError(err, Boolean(parsed));
     } finally {
       setSubmitting(false);
     }
@@ -120,9 +134,7 @@ export function CaptureLanding({
         duplicateMatch.note
       );
     } catch (err) {
-      setValidationError(
-        err instanceof Error ? err.message : 'Failed to save link. Please try again.'
-      );
+      showSaveError(err, true);
     } finally {
       setSubmitting(false);
     }
@@ -130,48 +142,37 @@ export function CaptureLanding({
 
   return (
     <main className="rounded-2xl card p-6">
-      <h2 className="text-base font-semibold text-fg">Capture a link</h2>
+      <h2 className="text-base font-semibold text-fg">Capture a note</h2>
       <p className="mt-1 text-xs text-fg-subtle">
-        Paste any URL you want to act on later. No sorting required.
+        Paste a link, jot down a thought, or both. No sorting required.
       </p>
 
       <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-3">
         <div>
-          <label htmlFor="capture-url" className="sr-only">
-            URL
+          <label htmlFor="capture-input" className="sr-only">
+            Note
           </label>
-          <input
-            id="capture-url"
-            type="url"
-            inputMode="url"
+          <textarea
+            id="capture-input"
+            rows={5}
             autoComplete="off"
-            value={urlInput}
+            value={captureInput}
             onChange={(e) => {
-              setUrlInput(e.target.value);
+              setCaptureInput(e.target.value);
               if (validationError) setValidationError(null);
+              setReportHref(null);
               if (duplicateMatch) setDuplicateMatch(null);
               if (savedNotice) setSavedNotice(null);
             }}
-            placeholder="https://example.com/..."
-            className="w-full rounded-lg field px-3.5 py-2.5 text-sm"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="capture-note" className="sr-only">
-            Optional note
-          </label>
-          <input
-            id="capture-note"
-            type="text"
-            value={noteInput}
-            onChange={(e) => {
-              setNoteInput(e.target.value);
-              if (duplicateMatch) setDuplicateMatch(null);
-              if (savedNotice) setSavedNotice(null);
+            onKeyDown={(e) => {
+              // Cmd/Ctrl+Enter saves; plain Enter adds a new line.
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
             }}
-            placeholder="Optional note (e.g. why I saved this)..."
-            className="w-full rounded-lg field px-3.5 py-2 text-sm"
+            placeholder="Paste a link, type a note, or both..."
+            className="block w-full resize-none rounded-lg field px-3.5 py-2.5 text-sm"
           />
         </div>
 
@@ -181,6 +182,14 @@ export function CaptureLanding({
             className="rounded-lg notice-danger px-3 py-2 text-xs"
           >
             {validationError}
+            {reportHref && (
+              <>
+                {' '}
+                <a href={reportHref} className="font-medium underline underline-offset-2">
+                  Report the Problem
+                </a>
+              </>
+            )}
           </div>
         )}
 
@@ -193,7 +202,7 @@ export function CaptureLanding({
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-icon" />
               <div className="flex-1">
                 <p className="font-medium">
-                  This URL is already active in your inbox.
+                  This link is already active in your inbox.
                 </p>
                 <p className="mt-0.5 text-warning-fg">
                   Captured on{' '}
