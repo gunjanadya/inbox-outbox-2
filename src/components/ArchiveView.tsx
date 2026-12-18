@@ -30,8 +30,8 @@ export function ArchiveView({ artifacts, topics }: ArchiveViewProps) {
   return (
     <main className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-slate-900 dark:text-neutral-100">Archive</h2>
-        <span className="text-xs text-slate-500 dark:text-neutral-400">
+        <h2 className="text-base font-semibold text-fg">Archive</h2>
+        <span className="text-xs text-fg-subtle">
           {inactiveArtifacts.length} archived
         </span>
       </div>
@@ -44,8 +44,8 @@ export function ArchiveView({ artifacts, topics }: ArchiveViewProps) {
             onClick={() => setFilter(f.id)}
             className={`rounded-full px-3 py-1 text-xs font-medium transition ${
               filter === f.id
-                ? 'bg-slate-900 text-white dark:bg-neutral-100 dark:text-neutral-900'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
+                ? 'bg-accent text-on-accent'
+                : 'border border-line-strong bg-surface text-fg-muted hover:bg-subtle'
             }`}
           >
             {f.label}
@@ -54,7 +54,7 @@ export function ArchiveView({ artifacts, topics }: ArchiveViewProps) {
       </div>
 
       {filteredArtifacts.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-500 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">
+        <div className="rounded-2xl border border-dashed border-line bg-surface p-8 text-center text-xs text-fg-subtle">
           No archived items{filter === 'all' ? ' yet' : ` with status ${filter}`}.
         </div>
       ) : (

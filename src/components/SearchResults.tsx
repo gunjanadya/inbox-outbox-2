@@ -46,14 +46,14 @@ export function SearchResults({
   return (
     <main className="space-y-4">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold text-slate-900 dark:text-neutral-100">Search</h2>
-        <span className="text-xs text-slate-500 dark:text-neutral-400">
+        <h2 className="text-base font-semibold text-fg">Search</h2>
+        <span className="text-xs text-fg-subtle">
           {results.length} result{results.length === 1 ? '' : 's'}
         </span>
       </div>
 
       {results.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-500 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">
+        <div className="rounded-2xl border border-dashed border-line bg-surface p-8 text-center text-xs text-fg-subtle">
           No items match &ldquo;{query.trim()}&rdquo;.
         </div>
       ) : (

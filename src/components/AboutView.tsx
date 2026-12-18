@@ -30,12 +30,12 @@ function LinkedInIcon() {
 export function AboutView() {
   return (
     <main className="space-y-4">
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-        <h2 className="text-base font-semibold text-slate-900 dark:text-neutral-100">
+      <section className="rounded-2xl card p-6">
+        <h2 className="text-base font-semibold text-fg">
           About Inbox/Outbox
         </h2>
 
-        <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-neutral-300">
+        <p className="mt-3 text-sm leading-relaxed text-fg-muted">
           I built Inbox/Outbox because I needed a better system of keeping track
           of the links I collect to act on later than just texting them to
           myself. More sophisticated platforms for building a second brain exist,
@@ -45,14 +45,14 @@ export function AboutView() {
           Inbox/Outbox and have feedback for improvement, I&apos;d love to hear!
         </p>
 
-        <div className="mt-5 flex items-center justify-center gap-4 border-t border-slate-100 pt-5 dark:border-neutral-800">
+        <div className="mt-5 flex items-center justify-center gap-4 border-t border-line-soft pt-5">
           <a
             href={REPO_URL}
             target="_blank"
             rel="noreferrer"
             aria-label="GitHub repository"
             title="GitHub repository"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-50/70 text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:border-neutral-800 dark:bg-neutral-800/60 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-subtle/70 text-fg-muted transition hover:bg-muted hover:text-fg"
           >
             <GitHubIcon />
           </a>
@@ -63,7 +63,7 @@ export function AboutView() {
             rel="noreferrer"
             aria-label="LinkedIn profile"
             title="LinkedIn profile"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-50/70 text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:border-neutral-800 dark:bg-neutral-800/60 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-subtle/70 text-fg-muted transition hover:bg-muted hover:text-fg"
           >
             <LinkedInIcon />
           </a>

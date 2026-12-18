@@ -27,17 +27,17 @@ interface ArtifactCardProps {
 }
 
 const STATUS_BADGE_STYLES: Record<Artifact['status'], string> = {
-  active: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
-  completed: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
-  expired: 'bg-slate-100 text-slate-600 dark:bg-neutral-800 dark:text-neutral-300',
-  redundant: 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+  active: 'bg-success-soft text-success-fg',
+  completed: 'bg-success-soft text-success-fg',
+  expired: 'bg-muted text-fg-muted',
+  redundant: 'bg-warning-soft text-warning-fg',
 };
 
 function Favicon({ src }: { src: string | null }) {
   const [failed, setFailed] = useState(false);
 
   if (!src || failed) {
-    return <Globe className="h-4 w-4 shrink-0 text-slate-400 dark:text-neutral-500" />;
+    return <Globe className="h-4 w-4 shrink-0 text-fg-faint" />;
   }
 
   return (
@@ -84,28 +84,28 @@ export function ArtifactCard({
     }
   }
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+    <article className="rounded-2xl card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <a
             href={artifact.url}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-2 text-sm font-medium text-slate-900 hover:underline dark:text-neutral-100"
+            className="flex items-center gap-2 text-sm font-medium text-fg hover:underline"
           >
             <Favicon src={artifact.favicon_url} />
             <span className="truncate">{artifact.page_title || artifact.url}</span>
-            <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-neutral-500" />
+            <ExternalLink className="h-3.5 w-3.5 shrink-0 text-fg-faint" />
           </a>
 
           {artifact.action_item && (
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-700 dark:text-neutral-300">
+            <p className="mt-1.5 text-xs leading-relaxed text-fg-muted">
               {artifact.action_item}
             </p>
           )}
 
           {artifact.note && (
-            <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400">Note: {artifact.note}</p>
+            <p className="mt-1 text-xs text-fg-subtle">Note: {artifact.note}</p>
           )}
         </div>
 
@@ -122,7 +122,7 @@ export function ArtifactCard({
 
           {onRetryAi && artifact.ai_status === 'pending' && (
             <div className="flex items-center gap-1">
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:bg-neutral-800 dark:text-neutral-300">
+              <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-fg-muted">
                 <Loader2 className="h-3 w-3 animate-spin" />
                 Organizing...
               </span>
@@ -130,7 +130,7 @@ export function ArtifactCard({
                 type="button"
                 onClick={() => void onRetryAi(artifact.id)}
                 title="Run AI organization now"
-                className="rounded-full border border-slate-200 bg-white p-1 text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-neutral-200"
+                className="rounded-full border border-line-strong bg-field p-1 text-fg-subtle hover:bg-subtle hover:text-fg"
               >
                 <RefreshCw className="h-3 w-3" />
               </button>
@@ -143,7 +143,7 @@ export function ArtifactCard({
               onClick={() => onEdit(artifact)}
               aria-label="Edit"
               title="Edit"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-line-strong bg-field text-fg-muted hover:bg-subtle"
             >
               <Pencil className="h-3.5 w-3.5" />
             </button>
@@ -152,7 +152,7 @@ export function ArtifactCard({
       </div>
 
       {onRetryAi && artifact.ai_status === 'parse_failed' && (
-        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
+        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg notice-danger px-2.5 py-1.5 text-xs">
           <span className="inline-flex items-center gap-1.5 font-medium">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
             AI unable to parse link
@@ -160,7 +160,7 @@ export function ArtifactCard({
           <button
             type="button"
             onClick={() => void onRetryAi(artifact.id)}
-            className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[11px] font-medium text-red-700 ring-1 ring-red-200 hover:bg-red-100/50 dark:bg-neutral-900 dark:text-red-300 dark:ring-red-800 dark:hover:bg-neutral-800"
+            className="inline-flex items-center gap-1 rounded-md bg-surface px-2 py-0.5 text-[11px] font-medium text-danger-fg ring-1 ring-danger-line hover:bg-danger-soft"
           >
             <RefreshCw className="h-3 w-3" />
             Retry
@@ -169,15 +169,15 @@ export function ArtifactCard({
       )}
 
       {onRetryAi && artifact.ai_status === 'rate_limited' && (
-        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200">
+        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg notice-warning px-2.5 py-1.5 text-xs">
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-warning-icon" />
             Rate limit reached, retry
           </span>
           <button
             type="button"
             onClick={() => void onRetryAi(artifact.id)}
-            className="inline-flex items-center gap-1 rounded-md bg-amber-900 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-amber-800 dark:bg-amber-400 dark:text-neutral-950 dark:hover:bg-amber-300"
+            className="inline-flex items-center gap-1 rounded-md bg-warning-solid px-2 py-0.5 text-[11px] font-medium text-on-tone hover:bg-warning-solid-hover"
           >
             <RefreshCw className="h-3 w-3" />
             Retry
@@ -186,9 +186,9 @@ export function ArtifactCard({
       )}
 
       {onConfirmSuggestion && suggestedTopicName && artifact.ai_status === 'completed' && (
-        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-200">
+        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg notice-info px-2.5 py-1.5 text-xs">
           <span className="inline-flex min-w-0 items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-info-icon" />
             <span className="truncate">
               Best guess: <span className="font-semibold">{suggestedTopicName}</span>
             </span>
@@ -197,7 +197,7 @@ export function ArtifactCard({
             type="button"
             disabled={confirming}
             onClick={() => void handleConfirmClick()}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md bg-sky-700 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-sky-600 disabled:opacity-60 dark:bg-sky-400 dark:text-neutral-950 dark:hover:bg-sky-300"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md bg-info-solid px-2 py-0.5 text-[11px] font-medium text-on-tone hover:bg-info-solid-hover disabled:opacity-60"
           >
             {confirming ? (
               <Loader2 className="h-3 w-3 animate-spin" />
@@ -210,15 +210,15 @@ export function ArtifactCard({
       )}
 
       {flagMissingSuggestion && onRetryAi && !suggestedTopicName && artifact.ai_status === 'completed' && (
-        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200">
+        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg notice-warning px-2.5 py-1.5 text-xs">
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-warning-icon" />
             AI couldn't guess a topic
           </span>
           <button
             type="button"
             onClick={() => void onRetryAi(artifact.id)}
-            className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[11px] font-medium text-red-700 ring-1 ring-red-200 hover:bg-red-100/50 dark:bg-neutral-900 dark:text-red-300 dark:ring-red-800 dark:hover:bg-neutral-800"
+            className="inline-flex items-center gap-1 rounded-md bg-surface px-2 py-0.5 text-[11px] font-medium text-danger-fg ring-1 ring-danger-line hover:bg-danger-soft"
           >
             <RefreshCw className="h-3 w-3" />
             Retry
@@ -226,16 +226,16 @@ export function ArtifactCard({
         </div>
       )}
 
-      <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-slate-400 dark:text-neutral-500">
+      <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-fg-faint">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           {artifact.deadline && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-700 dark:bg-neutral-800 dark:text-neutral-200">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 font-medium text-fg-muted">
               <Calendar className="h-3 w-3" />
               Due {new Date(artifact.deadline).toLocaleDateString()}
             </span>
           )}
           {topicName && (
-            <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-600 dark:bg-neutral-800 dark:text-neutral-300">
+            <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 font-medium text-fg-muted">
               {topicName}
             </span>
           )}
@@ -249,7 +249,7 @@ export function ArtifactCard({
             onClick={() => void handleCompleteClick()}
             aria-label="Mark completed"
             title="Mark completed"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-300"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-field text-fg-muted transition hover:border-success-line hover:bg-success-soft hover:text-success-fg disabled:opacity-50"
           >
             {completing ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

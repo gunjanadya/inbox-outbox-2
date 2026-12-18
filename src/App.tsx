@@ -3,6 +3,8 @@ import type { Session } from '@supabase/supabase-js';
 import {
   Archive,
   ArrowLeft,
+  Undo2,
+  CheckCircle2,
   Inbox,
   FolderCog,
   Info,
@@ -14,7 +16,7 @@ import {
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { applyTheme, getInitialTheme, type Theme } from './lib/theme';
-import type { Artifact, Topic, UserProfile } from './types';
+import type { Artifact, Topic, UserProfile, ArtifactStatus } from './types';
 import { AuthScreen } from './components/AuthScreen';
 import { OnboardingTopicsScreen } from './components/OnboardingTopicsScreen';
 import { CaptureLanding } from './components/CaptureLanding';
@@ -39,6 +41,14 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchExpanded, setSearchExpanded] = useState(false);
+  const [completedBanner, setCompletedBanner] = useState<{
+    key: number;
+    title: string;
+    artifactId: string;
+    previousStatus: ArtifactStatus;
+  } | null>(null);
+  // Pauses the banner's countdown while the pointer is on it or Undo has focus.
+  const [completedBannerPaused, setCompletedBannerPaused] = useState(false);
   const [inboxSelection, setInboxSelection] = useState<InboxSelection>({ kind: 'overview' });
   const [editingArtifact, setEditingArtifact] = useState<Artifact | null>(null);
   const [loadingUserState, setLoadingUserState] = useState(false);
@@ -223,7 +233,40 @@ export function App() {
     void processArtifact(artifact.id);
   }
 
+  // Green "Marked complete" banner at the top. It hides when its CSS animation
+  // ends (see banner-in in index.css), which pauses while hovered or focused.
+  function showCompletedBanner(artifact: Artifact, previousStatus: ArtifactStatus) {
+    setCompletedBannerPaused(false);
+    setCompletedBanner({
+      key: Date.now(),
+      title: artifact.page_title || artifact.url,
+      artifactId: artifact.id,
+      previousStatus,
+    });
+  }
+
+  async function handleUndoComplete() {
+    if (!completedBanner) return;
+    const { artifactId, previousStatus } = completedBanner;
+    setCompletedBanner(null);
+
+    const { data, error } = await supabase
+      .from('artifacts')
+      .update({ status: previousStatus })
+      .eq('id', artifactId)
+      .select('*')
+      .single();
+
+    if (!error && data) {
+      setArtifacts((prev) => prev.map((a) => (a.id === artifactId ? (data as Artifact) : a)));
+    }
+  }
+
   function handleArtifactUpdated(updated: Artifact) {
+    const before = artifacts.find((a) => a.id === updated.id);
+    if (before && before.status !== 'completed' && updated.status === 'completed') {
+      showCompletedBanner(updated, before.status);
+    }
     setArtifacts((prev) =>
       prev.map((a) => (a.id === updated.id ? updated : a))
     );
@@ -231,6 +274,7 @@ export function App() {
   }
 
   async function handleCompleteArtifact(artifactId: string) {
+    const previousStatus = artifacts.find((a) => a.id === artifactId)?.status ?? 'active';
     const { data, error } = await supabase
       .from('artifacts')
       .update({ status: 'completed' })
@@ -242,6 +286,7 @@ export function App() {
       setArtifacts((prev) =>
         prev.map((a) => (a.id === artifactId ? (data as Artifact) : a))
       );
+      showCompletedBanner(data as Artifact, previousStatus);
     }
   }
 
@@ -280,8 +325,8 @@ export function App() {
 
   if (!authReady || (session && loadingUserState && !profile)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-black">
-        <Loader2 className="h-6 w-6 animate-spin text-slate-600 dark:text-neutral-400" />
+      <div className="flex min-h-screen items-center justify-center bg-page">
+        <Loader2 className="h-6 w-6 animate-spin text-fg-subtle" />
       </div>
     );
   }
@@ -292,22 +337,22 @@ export function App() {
 
   if (loadError) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 dark:bg-black">
-        <div className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-6 shadow-sm dark:border-red-900/60 dark:bg-neutral-900">
-          <h1 className="text-base font-semibold text-slate-900 dark:text-neutral-100">Unable to load account</h1>
-          <p className="mt-2 text-sm text-red-700 dark:text-red-300">{loadError}</p>
+      <div className="flex min-h-screen items-center justify-center bg-page px-4">
+        <div className="w-full max-w-md rounded-2xl border border-danger-line bg-surface p-6 shadow-sm">
+          <h1 className="text-base font-semibold text-fg">Unable to load account</h1>
+          <p className="mt-2 text-sm text-danger-fg">{loadError}</p>
           <div className="mt-4 flex gap-2">
             <button
               type="button"
               onClick={() => void loadUserState(session.user.id)}
-              className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-white"
+              className="rounded-lg btn-primary px-3 py-2 text-xs"
             >
               Retry
             </button>
             <button
               type="button"
               onClick={() => void handleSignOut()}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+              className="rounded-lg btn-secondary px-3 py-2 text-xs"
             >
               Sign out
             </button>
@@ -335,7 +380,7 @@ export function App() {
   const onTopicList = view === 'inbox' && inboxSelection.kind === 'overview' && !searching;
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 pt-8 pb-28 sm:pt-10 dark:bg-black">
+    <div className="min-h-screen bg-page px-4 pt-8 pb-28 sm:pt-10">
       <div className="mx-auto max-w-lg">
         <header className="relative mb-6 flex h-10 items-center">
           <button
@@ -343,7 +388,7 @@ export function App() {
             onClick={() => navigateTo('capture')}
             className="flex min-w-0 items-center gap-3 pr-12 text-left"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-neutral-100 dark:text-neutral-900">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-on-accent">
               <Inbox className="h-4 w-4" />
             </div>
             <div
@@ -352,8 +397,8 @@ export function App() {
                 searchExpanded ? 'opacity-0' : 'opacity-100'
               }`}
             >
-              <h1 className="text-base font-semibold text-slate-900 dark:text-neutral-100">Inbox/Outbox</h1>
-              <p className="truncate text-xs text-slate-500 dark:text-neutral-400">{session.user.email}</p>
+              <h1 className="text-base font-semibold text-fg">Inbox/Outbox</h1>
+              <p className="truncate text-xs text-fg-subtle">{session.user.email}</p>
             </div>
           </button>
 
@@ -418,7 +463,42 @@ export function App() {
         )}
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-slate-50/90 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-neutral-800 dark:bg-black/90">
+      {completedBanner && (
+        <div
+          key={completedBanner.key}
+          role="status"
+          aria-live="polite"
+          onAnimationEnd={() => setCompletedBanner(null)}
+          style={{ animationPlayState: completedBannerPaused ? 'paused' : 'running' }}
+          className="animate-banner-in pointer-events-none fixed inset-x-0 top-0 z-40 flex justify-center px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]"
+        >
+          {/* Solid surface underneath: the success tint is translucent in dark mode, and this floats over content. */}
+          <div
+            onPointerEnter={() => setCompletedBannerPaused(true)}
+            onPointerLeave={() => setCompletedBannerPaused(false)}
+            onFocus={() => setCompletedBannerPaused(true)}
+            onBlur={() => setCompletedBannerPaused(false)}
+            className="pointer-events-auto w-full max-w-lg rounded-xl bg-surface shadow-lg"
+          >
+            <div className="flex items-center gap-2 rounded-xl notice-success px-3.5 py-2.5 text-sm">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-success-icon" />
+              <span className="min-w-0 flex-1 truncate">
+                <span className="font-semibold">Marked complete:</span> {completedBanner.title}
+              </span>
+              <button
+                type="button"
+                onClick={handleUndoComplete}
+                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-success-solid px-2.5 py-1 text-xs font-medium text-on-tone hover:bg-success-solid-hover"
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+                Undo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page/90 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <div className="mx-auto grid max-w-lg grid-cols-3 items-center px-4 py-2.5">
           <div>
             {!onTopicList && (
@@ -427,14 +507,14 @@ export function App() {
                 onClick={() => navigateTo('inbox')}
                 aria-label="Back to topics"
                 title="Back to topics"
-                className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                className="inline-flex items-center rounded-lg btn-icon p-2"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
             )}
           </div>
 
-          <span className="text-center text-xs text-slate-500 dark:text-neutral-400">
+          <span className="text-center text-xs text-fg-subtle">
             {activeCount} active item{activeCount === 1 ? '' : 's'}
           </span>
 
@@ -445,32 +525,32 @@ export function App() {
                   aria-label="Open menu"
                   aria-expanded={menuOpen}
                   onClick={() => setMenuOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                  className="inline-flex items-center gap-1.5 rounded-lg btn-icon p-2"
                 >
                   <Menu className="h-4 w-4" />
                 </button>
 
                 {menuOpen && (
-                  <div className="absolute right-0 bottom-full z-40 mb-2 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-neutral-800 dark:bg-neutral-900">
+                  <div className="absolute right-0 bottom-full z-40 mb-2 w-52 rounded-xl border border-line bg-surface p-1.5 shadow-lg">
                     <button
                       type="button"
                       onClick={() => navigateTo('topics')}
-                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-fg-muted hover:bg-subtle"
                     >
-                      <FolderCog className="h-4 w-4 text-slate-400 dark:text-neutral-500" />
+                      <FolderCog className="h-4 w-4 text-fg-faint" />
                       Manage topics
                     </button>
                     <button
                       type="button"
                       onClick={() => navigateTo('archive')}
-                      className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                      className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-fg-muted hover:bg-subtle"
                     >
                       <span className="flex items-center gap-2">
-                        <Archive className="h-4 w-4 text-slate-400 dark:text-neutral-500" />
+                        <Archive className="h-4 w-4 text-fg-faint" />
                         Archive
                       </span>
                       {archivedCount > 0 && (
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600 dark:bg-neutral-800 dark:text-neutral-300">
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-fg-muted">
                           {archivedCount}
                         </span>
                       )}
@@ -482,45 +562,45 @@ export function App() {
                       onClick={() =>
                         setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
                       }
-                      className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                      className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-fg-muted hover:bg-subtle"
                     >
                       <span className="flex items-center gap-2">
                         {theme === 'dark' ? (
-                          <Moon className="h-4 w-4 text-slate-400 dark:text-neutral-400" />
+                          <Moon className="h-4 w-4 text-fg-faint" />
                         ) : (
-                          <Sun className="h-4 w-4 text-slate-400" />
+                          <Sun className="h-4 w-4 text-fg-faint" />
                         )}
                         Dark mode
                       </span>
                       <span
                         className={`relative inline-flex h-4 w-7 items-center rounded-full transition ${
-                          theme === 'dark' ? 'bg-neutral-100' : 'bg-slate-300'
+                          theme === 'dark' ? 'bg-accent' : 'bg-line-strong'
                         }`}
                       >
                         <span
                           className={`inline-block h-3 w-3 transform rounded-full transition ${
                             theme === 'dark'
-                              ? 'translate-x-3.5 bg-neutral-900'
-                              : 'translate-x-0.5 bg-white'
+                              ? 'translate-x-3.5 bg-surface'
+                              : 'translate-x-0.5 bg-surface'
                           }`}
                         />
                       </span>
                     </button>
-                    <div className="my-1 border-t border-slate-100 dark:border-neutral-800" />
+                    <div className="my-1 border-t border-line-soft" />
                     <button
                       type="button"
                       onClick={() => void handleSignOut()}
-                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-fg-muted hover:bg-subtle"
                     >
-                      <LogOut className="h-4 w-4 text-slate-400 dark:text-neutral-500" />
+                      <LogOut className="h-4 w-4 text-fg-faint" />
                       Sign out
                     </button>
                     <button
                       type="button"
                       onClick={() => navigateTo('about')}
-                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-fg-muted hover:bg-subtle"
                     >
-                      <Info className="h-4 w-4 text-slate-400 dark:text-neutral-500" />
+                      <Info className="h-4 w-4 text-fg-faint" />
                       About
                     </button>
                   </div>

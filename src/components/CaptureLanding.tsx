@@ -129,9 +129,9 @@ export function CaptureLanding({
   }
 
   return (
-    <main className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-      <h2 className="text-base font-semibold text-slate-900 dark:text-neutral-100">Capture a link</h2>
-      <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400">
+    <main className="rounded-2xl card p-6">
+      <h2 className="text-base font-semibold text-fg">Capture a link</h2>
+      <p className="mt-1 text-xs text-fg-subtle">
         Paste any URL you want to act on later. No sorting required.
       </p>
 
@@ -153,7 +153,7 @@ export function CaptureLanding({
               if (savedNotice) setSavedNotice(null);
             }}
             placeholder="https://example.com/..."
-            className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-neutral-400"
+            className="w-full rounded-lg field px-3.5 py-2.5 text-sm"
           />
         </div>
 
@@ -171,14 +171,14 @@ export function CaptureLanding({
               if (savedNotice) setSavedNotice(null);
             }}
             placeholder="Optional note (e.g. why I saved this)..."
-            className="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-neutral-400"
+            className="w-full rounded-lg field px-3.5 py-2 text-sm"
           />
         </div>
 
         {validationError && (
           <div
             role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300"
+            className="rounded-lg notice-danger px-3 py-2 text-xs"
           >
             {validationError}
           </div>
@@ -187,15 +187,15 @@ export function CaptureLanding({
         {duplicateMatch && (
           <div
             role="status"
-            className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200"
+            className="rounded-xl notice-warning p-3.5 text-xs"
           >
             <div className="flex items-start gap-2">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-icon" />
               <div className="flex-1">
                 <p className="font-medium">
                   This URL is already active in your inbox.
                 </p>
-                <p className="mt-0.5 text-amber-800 dark:text-amber-300">
+                <p className="mt-0.5 text-warning-fg">
                   Captured on{' '}
                   {new Date(duplicateMatch.capturedAt).toLocaleDateString()}.
                 </p>
@@ -204,7 +204,7 @@ export function CaptureLanding({
                     type="button"
                     disabled={submitting}
                     onClick={() => void handleSaveAnyway()}
-                    className="rounded-lg bg-amber-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-800 disabled:opacity-60 dark:bg-amber-400 dark:text-neutral-950 dark:hover:bg-amber-300"
+                    className="rounded-lg bg-warning-solid px-3 py-1.5 text-xs font-medium text-on-tone hover:bg-warning-solid-hover disabled:opacity-60"
                   >
                     Save anyway
                   </button>
@@ -212,7 +212,7 @@ export function CaptureLanding({
                     type="button"
                     disabled={submitting}
                     onClick={() => setDuplicateMatch(null)}
-                    className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100/60 dark:border-amber-800 dark:bg-neutral-900 dark:text-amber-200 dark:hover:bg-neutral-800"
+                    className="rounded-lg border border-warning-line bg-surface px-3 py-1.5 text-xs font-medium text-warning-fg hover:bg-warning-soft"
                   >
                     Cancel
                   </button>
@@ -225,9 +225,9 @@ export function CaptureLanding({
         {savedNotice && (
           <div
             role="status"
-            className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300"
+            className="flex items-center gap-2 rounded-lg notice-success px-3 py-2 text-xs font-medium"
           >
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-success-icon" />
             <span>{savedNotice}</span>
           </div>
         )}
@@ -236,7 +236,7 @@ export function CaptureLanding({
           <button
             type="submit"
             disabled={submitting}
-            className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-600"
+            className="flex flex-1 items-center justify-center gap-2 rounded-lg btn-primary px-4 py-2.5 text-sm"
           >
             {submitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -249,7 +249,7 @@ export function CaptureLanding({
           <button
             type="button"
             onClick={onViewInbox}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg btn-secondary bg-surface px-4 py-2.5 text-sm"
           >
             View inbox
             <ArrowRight className="h-4 w-4" />

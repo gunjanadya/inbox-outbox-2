@@ -54,16 +54,16 @@ export function AuthScreen() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12 dark:bg-black">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+    <div className="flex min-h-screen items-center justify-center bg-page px-4 py-12">
+      <div className="w-full max-w-sm rounded-2xl card p-6">
         <div className="mb-6 flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-neutral-100 dark:text-neutral-900">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-on-accent">
             <Inbox className="h-5 w-5" />
           </div>
-          <h1 className="text-lg font-semibold text-slate-900 dark:text-neutral-100">Inbox/Outbox</h1>
+          <h1 className="text-lg font-semibold text-fg">Inbox/Outbox</h1>
         </div>
 
-        <div className="mb-5 grid grid-cols-2 rounded-lg bg-slate-100 p-1 text-sm font-medium dark:bg-neutral-800">
+        <div className="mb-5 grid grid-cols-2 rounded-lg bg-muted p-1 text-sm font-medium">
           <button
             type="button"
             onClick={() => {
@@ -73,8 +73,8 @@ export function AuthScreen() {
             }}
             className={`rounded-md py-1.5 transition ${
               mode === 'signin'
-                ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-900 dark:text-neutral-100'
-                : 'text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-neutral-100'
+                ? 'bg-surface text-fg shadow-xs'
+                : 'text-fg-subtle hover:text-fg'
             }`}
           >
             Sign in
@@ -88,8 +88,8 @@ export function AuthScreen() {
             }}
             className={`rounded-md py-1.5 transition ${
               mode === 'signup'
-                ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-900 dark:text-neutral-100'
-                : 'text-slate-600 hover:text-slate-900 dark:text-neutral-400 dark:hover:text-neutral-100'
+                ? 'bg-surface text-fg shadow-xs'
+                : 'text-fg-subtle hover:text-fg'
             }`}
           >
             Create account
@@ -98,7 +98,7 @@ export function AuthScreen() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="email" className="mb-1 block text-xs font-medium text-slate-700 dark:text-neutral-300">
+            <label htmlFor="email" className="field-label">
               Email
             </label>
             <input
@@ -109,12 +109,12 @@ export function AuthScreen() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-neutral-400"
+              className="w-full rounded-lg field px-3 py-2 text-sm"
             />
           </div>
 
           <div>
-            <label htmlFor="password" className="mb-1 block text-xs font-medium text-slate-700 dark:text-neutral-300">
+            <label htmlFor="password" className="field-label">
               Password
             </label>
             <input
@@ -125,18 +125,18 @@ export function AuthScreen() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="At least 6 characters"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-neutral-400"
+              className="w-full rounded-lg field px-3 py-2 text-sm"
             />
           </div>
 
           {error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
+            <div className="rounded-lg notice-danger px-3 py-2 text-xs">
               {error}
             </div>
           )}
 
           {info && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300">
+            <div className="rounded-lg notice-success px-3 py-2 text-xs">
               {info}
             </div>
           )}
@@ -144,7 +144,7 @@ export function AuthScreen() {
           <button
             type="submit"
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-white"
+            className="flex w-full items-center justify-center gap-2 rounded-lg btn-primary px-4 py-2.5 text-sm"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {mode === 'signin' ? 'Sign in' : 'Create account'}

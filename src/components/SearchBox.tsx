@@ -34,14 +34,14 @@ export function SearchBox({ value, onChange, onExpandedChange }: SearchBoxProps)
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{ width: expanded ? EXPANDED_WIDTH : COLLAPSED_WIDTH }}
-      className="absolute inset-y-0 right-0 z-10 flex items-center overflow-hidden rounded-xl border border-slate-200 bg-white transition-[width] duration-300 ease-out focus-within:border-slate-400 dark:border-neutral-800 dark:bg-neutral-900 dark:focus-within:border-neutral-600"
+      className="absolute inset-y-0 right-0 z-10 flex items-center overflow-hidden rounded-xl border border-line bg-surface transition-[width] duration-300 ease-out focus-within:border-focus"
     >
       <button
         type="button"
         aria-label="Search"
         tabIndex={expanded ? -1 : 0}
         onClick={() => inputRef.current?.focus()}
-        className="absolute inset-y-0 left-0 flex w-10 items-center justify-center text-slate-700 dark:text-neutral-200"
+        className="absolute inset-y-0 left-0 flex w-10 items-center justify-center text-fg-muted"
       >
         <Search className="h-4 w-4" />
       </button>
@@ -63,7 +63,7 @@ export function SearchBox({ value, onChange, onExpandedChange }: SearchBoxProps)
             inputRef.current?.blur();
           }
         }}
-        className={`h-full w-full min-w-0 bg-transparent pr-9 pl-10 text-sm text-slate-900 outline-none transition-opacity duration-200 placeholder:text-slate-400 [&::-webkit-search-cancel-button]:hidden dark:text-neutral-100 dark:placeholder:text-neutral-500 ${
+        className={`h-full w-full min-w-0 bg-transparent pr-9 pl-10 text-sm text-fg outline-none transition-opacity duration-200 placeholder:text-fg-faint [&::-webkit-search-cancel-button]:hidden ${
           expanded ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
       />
@@ -76,7 +76,7 @@ export function SearchBox({ value, onChange, onExpandedChange }: SearchBoxProps)
             onChange('');
             inputRef.current?.focus();
           }}
-          className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-slate-400 hover:text-slate-700 dark:text-neutral-500 dark:hover:text-neutral-200"
+          className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-fg-faint hover:text-fg-muted"
         >
           <X className="h-4 w-4" />
         </button>
