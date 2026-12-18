@@ -160,7 +160,7 @@ export function ArtifactCard({
           <button
             type="button"
             onClick={() => void onRetryAi(artifact.id)}
-            className="inline-flex items-center gap-1 rounded-md bg-surface px-2 py-0.5 text-[11px] font-medium text-danger-fg ring-1 ring-danger-line hover:bg-danger-soft"
+            className="inline-flex items-center gap-1 rounded-md btn-danger px-2 py-0.5 text-[11px]"
           >
             <RefreshCw className="h-3 w-3" />
             Retry
@@ -177,7 +177,7 @@ export function ArtifactCard({
           <button
             type="button"
             onClick={() => void onRetryAi(artifact.id)}
-            className="inline-flex items-center gap-1 rounded-md bg-warning-solid px-2 py-0.5 text-[11px] font-medium text-on-tone hover:bg-warning-solid-hover"
+            className="inline-flex items-center gap-1 rounded-md btn-warning px-2 py-0.5 text-[11px]"
           >
             <RefreshCw className="h-3 w-3" />
             Retry
@@ -197,7 +197,7 @@ export function ArtifactCard({
             type="button"
             disabled={confirming}
             onClick={() => void handleConfirmClick()}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md bg-info-solid px-2 py-0.5 text-[11px] font-medium text-on-tone hover:bg-info-solid-hover disabled:opacity-60"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md btn-info px-2 py-0.5 text-[11px]"
           >
             {confirming ? (
               <Loader2 className="h-3 w-3 animate-spin" />
@@ -218,7 +218,7 @@ export function ArtifactCard({
           <button
             type="button"
             onClick={() => void onRetryAi(artifact.id)}
-            className="inline-flex items-center gap-1 rounded-md bg-surface px-2 py-0.5 text-[11px] font-medium text-danger-fg ring-1 ring-danger-line hover:bg-danger-soft"
+            className="inline-flex items-center gap-1 rounded-md btn-warning px-2 py-0.5 text-[11px]"
           >
             <RefreshCw className="h-3 w-3" />
             Retry

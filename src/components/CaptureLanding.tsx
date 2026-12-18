@@ -204,7 +204,7 @@ export function CaptureLanding({
                     type="button"
                     disabled={submitting}
                     onClick={() => void handleSaveAnyway()}
-                    className="rounded-lg bg-warning-solid px-3 py-1.5 text-xs font-medium text-on-tone hover:bg-warning-solid-hover disabled:opacity-60"
+                    className="rounded-lg btn-warning px-3 py-1.5 text-xs"
                   >
                     Save anyway
                   </button>

@@ -20,8 +20,11 @@ html.dark {
  *   -line         border or ring
  *   -fg           text on -soft
  *   -icon         icon color, and link-style text
- *   -solid        filled button background (text: on-tone)
+ *   -solid        filled button background (text: on-tone); same as -icon
  *   -solid-hover  filled button hover
+ *
+ * Hover rule: buttons move away from the page background on hover. In light
+ * mode they get one shade darker; in dark mode one shade lighter.
  */
 @theme {
   /* Surfaces */
@@ -46,7 +49,7 @@ html.dark {
 
   /* Primary action (dark button, logo tile, selected chip) */
   --color-accent: var(--color-slate-900);
-  --color-accent-hover: var(--color-slate-800);
+  --color-accent-hover: var(--color-slate-950);
   --color-on-accent: var(--color-white);
   --color-on-tone: var(--color-white);
 
@@ -56,31 +59,31 @@ html.dark {
   --color-success-line: var(--color-emerald-200);
   --color-success-fg: var(--color-emerald-800);
   --color-success-icon: var(--color-emerald-600);
-  --color-success-solid: var(--color-emerald-700);
-  --color-success-solid-hover: var(--color-emerald-600);
+  --color-success-solid: var(--color-success-icon);
+  --color-success-solid-hover: var(--color-emerald-700);
 
   --color-info-soft: var(--color-sky-50);
   --color-info-strong: var(--color-sky-100);
   --color-info-line: var(--color-sky-200);
   --color-info-fg: var(--color-sky-900);
   --color-info-icon: var(--color-sky-600);
-  --color-info-solid: var(--color-sky-700);
-  --color-info-solid-hover: var(--color-sky-600);
+  --color-info-solid: var(--color-info-icon);
+  --color-info-solid-hover: var(--color-sky-700);
 
   --color-warning-soft: var(--color-amber-50);
   --color-warning-strong: var(--color-amber-100);
   --color-warning-line: var(--color-amber-200);
   --color-warning-fg: var(--color-amber-900);
   --color-warning-icon: var(--color-amber-600);
-  --color-warning-solid: var(--color-amber-900);
-  --color-warning-solid-hover: var(--color-amber-800);
+  --color-warning-solid: var(--color-warning-icon);
+  --color-warning-solid-hover: var(--color-amber-700);
 
   --color-danger-soft: var(--color-red-50);
   --color-danger-strong: var(--color-red-100);
   --color-danger-line: var(--color-red-200);
   --color-danger-fg: var(--color-red-700);
   --color-danger-icon: var(--color-red-600);
-  --color-danger-solid: var(--color-red-600);
+  --color-danger-solid: var(--color-danger-icon);
   --color-danger-solid-hover: var(--color-red-700);
 
   /* "Marked complete" banner: slides down, holds, fades out. The app removes
@@ -190,18 +193,52 @@ html.dark {
   @apply inline-flex items-center justify-center border border-line bg-surface text-fg-muted transition hover:bg-subtle;
 }
 
-/* Tinted, bordered box for status messages and banners. */
+/*
+ * Tinted, bordered box for status messages and banners: notice-<tone>.
+ * The tint is translucent in dark mode, which suits notices inside a card.
+ * Add notice-floating to anything that floats over content (toasts, top
+ * banners): it puts a solid surface under the tint so nothing shows through.
+ */
 @utility notice-success {
-  @apply border border-success-line bg-success-soft text-success-fg;
+  --notice-tint: var(--color-success-soft);
+  @apply border border-success-line text-success-fg;
+  background: linear-gradient(var(--notice-tint), var(--notice-tint)) var(--notice-backing, transparent);
 }
 @utility notice-info {
-  @apply border border-info-line bg-info-soft text-info-fg;
+  --notice-tint: var(--color-info-soft);
+  @apply border border-info-line text-info-fg;
+  background: linear-gradient(var(--notice-tint), var(--notice-tint)) var(--notice-backing, transparent);
 }
 @utility notice-warning {
-  @apply border border-warning-line bg-warning-soft text-warning-fg;
+  --notice-tint: var(--color-warning-soft);
+  @apply border border-warning-line text-warning-fg;
+  background: linear-gradient(var(--notice-tint), var(--notice-tint)) var(--notice-backing, transparent);
 }
 @utility notice-danger {
-  @apply border border-danger-line bg-danger-soft text-danger-fg;
+  --notice-tint: var(--color-danger-soft);
+  @apply border border-danger-line text-danger-fg;
+  background: linear-gradient(var(--notice-tint), var(--notice-tint)) var(--notice-backing, transparent);
+}
+@utility notice-floating {
+  --notice-backing: var(--color-surface);
+  @apply shadow-lg;
+}
+
+/*
+ * Solid button in a tone color: btn-<tone>. Use the tone that matches the
+ * notice it sits in (Retry in a warning notice is btn-warning).
+ */
+@utility btn-success {
+  @apply bg-success-solid font-medium text-on-tone transition hover:bg-success-solid-hover disabled:cursor-not-allowed disabled:opacity-60;
+}
+@utility btn-info {
+  @apply bg-info-solid font-medium text-on-tone transition hover:bg-info-solid-hover disabled:cursor-not-allowed disabled:opacity-60;
+}
+@utility btn-warning {
+  @apply bg-warning-solid font-medium text-on-tone transition hover:bg-warning-solid-hover disabled:cursor-not-allowed disabled:opacity-60;
+}
+@utility btn-danger {
+  @apply bg-danger-solid font-medium text-on-tone transition hover:bg-danger-solid-hover disabled:cursor-not-allowed disabled:opacity-60;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -472,28 +472,25 @@ export function App() {
           style={{ animationPlayState: completedBannerPaused ? 'paused' : 'running' }}
           className="animate-banner-in pointer-events-none fixed inset-x-0 top-0 z-40 flex justify-center px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]"
         >
-          {/* Solid surface underneath: the success tint is translucent in dark mode, and this floats over content. */}
           <div
             onPointerEnter={() => setCompletedBannerPaused(true)}
             onPointerLeave={() => setCompletedBannerPaused(false)}
             onFocus={() => setCompletedBannerPaused(true)}
             onBlur={() => setCompletedBannerPaused(false)}
-            className="pointer-events-auto w-full max-w-lg rounded-xl bg-surface shadow-lg"
+            className="pointer-events-auto flex w-full max-w-lg items-center gap-2 rounded-xl notice-success notice-floating px-3.5 py-2.5 text-sm"
           >
-            <div className="flex items-center gap-2 rounded-xl notice-success px-3.5 py-2.5 text-sm">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-success-icon" />
-              <span className="min-w-0 flex-1 truncate">
-                <span className="font-semibold">Marked complete:</span> {completedBanner.title}
-              </span>
-              <button
-                type="button"
-                onClick={handleUndoComplete}
-                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-success-solid px-2.5 py-1 text-xs font-medium text-on-tone hover:bg-success-solid-hover"
-              >
-                <Undo2 className="h-3.5 w-3.5" />
-                Undo
-              </button>
-            </div>
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-success-icon" />
+            <span className="min-w-0 flex-1 truncate">
+              <span className="font-semibold">Marked complete:</span> {completedBanner.title}
+            </span>
+            <button
+              type="button"
+              onClick={handleUndoComplete}
+              className="inline-flex shrink-0 items-center gap-1 rounded-md btn-success px-2.5 py-1 text-xs"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              Undo
+            </button>
           </div>
         </div>
       )}

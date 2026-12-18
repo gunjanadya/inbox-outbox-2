@@ -91,6 +91,7 @@ An "action inbox" with three jobs:
 - Prefer the simplest thing that works, and build in small, testable increments so I can react to something real early.
 - Be explicit about assumptions and note what you did not verify.
 - At the end of a session, summarize what was built, what decisions were made, and what's open, so I can fold it into the next session's brief.
+- **Keep this brief current without being asked.** Whenever a design, architecture or UI decision is made (or a discovery changes how something should be built), add it to the Decisions log in the same change, before committing.
 
 ## 8. Decisions log
 
@@ -136,3 +137,22 @@ An "action inbox" with three jobs:
 - Deploy order when there is a migration: `supabase db push --remote --yes` → `supabase functions deploy process-artifact --yes` → `git push origin main` (Vercel deploys the frontend). Deploying the function before the migration would break every save.
 - Local `npm run dev` uses `.env.local`, which points at the **production** Supabase project; a fully local stack needs Docker (`supabase start`), which is not installed. `.claude/launch.json` is a local preview helper and is not committed.
 - Known minor gaps: menus inside `<main>` (e.g. Wikipedia's language list) still reach the AI; Facebook/TikTok topics rely on Tavily or the user's note.
+
+### Session 2026-12-18: design tokens, completion banner, Undo
+
+**Styling system (applies to all UI work)**
+- All colors are semantic tokens defined once in `src/index.css` (`@theme` for light, `.dark` block for dark). Components use names like `bg-surface`, `text-fg-muted`, `border-line`, `bg-danger-soft`; they never use palette colors (`slate-*`, `emerald-*`…) or `dark:` color variants. To restyle, change a token value.
+- Tokens: surfaces (`page`, `surface`, `field`, `subtle`, `muted`, `backdrop`), lines (`line-soft`, `line`, `line-strong`, `focus`), text (`fg`, `fg-muted`, `fg-subtle`, `fg-faint`), primary (`accent`, `accent-hover`, `on-accent`), and four tones (`success`, `info`, `warning`, `danger`) each with `-soft`, `-strong`, `-line`, `-fg`, `-icon`, `-solid`, `-solid-hover` (text on solid: `on-tone`).
+- Shared styles hold color and look only; size, padding and radius stay in each component: `card`, `field`, `field-label`, `btn-primary`, `btn-secondary`, `btn-icon`, `notice-<tone>`, `btn-<tone>`.
+- **Notices/banners:** `notice-<tone>` is a tinted box; its tint is translucent in dark mode (fine inside cards). Anything that floats over content (top banners, toasts) also gets `notice-floating`, which adds a solid surface under the tint and a shadow, so text underneath never shows through.
+- **Buttons inside a notice** are solid and match the notice's tone: `btn-warning` in a warning notice, `btn-danger` in a danger notice, `btn-info` for Confirm, `btn-success` for Undo. (Previously both Retry buttons were white with a red outline, even in the yellow banner.)
+- **Tone button colors and hover rule.** Every tone's button color is tied to its icon color (`--color-<tone>-solid: var(--color-<tone>-icon)`, the 600 shade in light mode), so a notice's button and icon always match. Buttons move away from the background on hover: one shade darker in light mode (tone 600 → 700, primary slate-900 → slate-950, outlined white → slate-50) and one shade lighter in dark mode. The user chose this after liking how the yellow Retry starts light and darkens. It changed Confirm (sky-700 → sky-600), Undo (emerald-700 → emerald-600) and the yellow buttons (amber-900 → amber-600). Accepted tradeoff: white text on the 600 shades is about 3.2–4.8:1 contrast (amber lowest), below the 4.5:1 guideline for small text in some cases.
+- Consolidation side effects accepted: near-duplicate shades merged, all text fields share one border, and "Send to inbox" uses the standard primary style in dark mode (it was grey).
+
+**Completion feedback**
+- Marking an item complete (card checkmark or status change in the edit popup) shows a green, opaque "Marked complete: <title>" banner at the top with an **Undo** button. Undo sets the status back to what it was before (usually active); it does not revert other edits made in the same popup save.
+- The banner lasts 6 s (slide in, hold, fade); its lifetime is its CSS animation, which pauses while the pointer is on it or Undo has focus (JS pointer/focus events, not CSS `:hover`). Reduced-motion users get a fade-only version.
+- Known gap: if the Undo save fails (e.g. offline) the banner closes and the item stays completed with no message.
+
+**Testing note**
+- Local dev talks to production, so UI tests that save (complete, Undo) intercept `window.fetch` in the browser and fake the response; nothing is written.

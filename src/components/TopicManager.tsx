@@ -262,7 +262,7 @@ export function TopicManager({
                               type="button"
                               disabled={deletingId === topic.id}
                               onClick={() => void handleDelete(topic.id)}
-                              className="rounded-lg bg-danger-solid px-2.5 py-1 text-xs font-medium text-on-tone hover:bg-danger-solid-hover disabled:opacity-60"
+                              className="rounded-lg btn-danger px-2.5 py-1 text-xs"
                             >
                               {deletingId === topic.id ? 'Deleting...' : 'Confirm'}
                             </button>
