@@ -93,9 +93,9 @@ An "action inbox" with three jobs:
 - At the end of a session, summarize what was built, what decisions were made, and what's open, so I can fold it into the next session's brief.
 - **Keep this brief current without being asked.** Whenever a design, architecture or UI decision is made (or a discovery changes how something should be built), add it to the Decisions log in the same change, before committing.
 
-## 8. Decisions log
+## 7. Decisions log
 
-*(Fill in as we go. Add each decision with a one-line rationale, and paste this section back into future sessions.)*
+*(Claude adds each decision here with a short rationale as it is made, in the same change. Dated session sections below hold the detail; the bullets directly below are the standing summary.)*
 
 - Tech stack: React + TypeScript + Vite PWA + Tailwind CSS (hosted on Vercel) + Supabase Edge Functions.
 - Accounts & Auth (FR-6, TR-2): Supabase Auth with open self-signup (no allowlist) and email confirmation disabled for MVP; stored credentials for multiple users (<10 expected).
@@ -104,9 +104,9 @@ An "action inbox" with three jobs:
 - Landing page & capture (FR-1): post-signup onboarding prompts new users to set initial topics (names only, no topic descriptions on initial setup). Post-setup landing page has a URL input box, a second optional note box, a "Send to inbox" button, and a "View inbox" button. Non-URL input is rejected with validation; duplicate active URLs show a warning with a "Save anyway" button.
 - Topics & management (FR-3, FR-5): each item belongs to one topic only; `Uncategorized` is a permanent system default topic; new users define their topic list themselves (not invented by the LLM). Creating, renaming, deleting topics (moving items to `Uncategorized`), and adding optional topic descriptions live in a separate tucked-away menu alongside Archive, not on the main landing page.
 - Navigation & Inbox view (FR-2, FR-3): "View inbox" opens an overview list first (the "topic list") where the user picks "Time-Sensitive" or a specific topic to view its cards. Entering the inbox always starts at the topic list.
-- Time-sensitive filter (FR-2): includes active items with deadlines within the next 3 calendar days in the user's local timezone.
-- Cards & editing (FR-4, FR-5): cards display page title, favicon, the AI-proposed one-sentence action item, due date on the bottom left, an icon-only Edit button opening a popup to edit all item details (topic, deadline, action item, note, URL, status), and a checkmark Complete button on the bottom right of active cards.
-- AI processing & reliability (FR-5): Anthropic Claude API (`claude-haiku-5-5` by default, configurable via `CLAUDE_MODEL` env var; key in `ANTHROPIC_API_KEY` secret) called asynchronously from Supabase Edge Functions via `@anthropic-ai/sdk`, using structured outputs (JSON schema). Capture inserts the artifact into Postgres immediately so it never fails silently, then triggers Claude asynchronously. Low-confidence topic classifications route to `Uncategorized`. Parse failures show `"AI unable to parse link"` on the card; rate-limit (429), overloaded (529) and out-of-credits (402 / "credit balance too low") responses from Claude fall back to Google Gemini (`GEMINI_API_KEY`, same prompt); only if that also fails or is unconfigured does the card show `"Rate limit reached, retry"`.
+- Time-sensitive filter (FR-2): includes active items with due dates within the next 3 calendar days in the user's local timezone.
+- Cards & editing (FR-4, FR-5): cards show page title, favicon, the AI-proposed one-sentence action item, and a footer with the due date, topic and URL. Active cards have an icon-only Edit button (popup to edit topic, due date, action item, note, URL and status) and a checkmark Complete button, which shows a "Marked complete" banner with Undo. Archived cards have a Make Active button and a status chip instead. Details: Session 2026-12-18.
+- AI processing & reliability (FR-5): capture inserts the artifact into Postgres immediately so it never fails silently, then a Supabase Edge Function (`process-artifact`) classifies it asynchronously with Claude Haiku 5.5, falling back to Gemini when Claude is rate-limited, overloaded or out of credits. Low-confidence topics go to `Uncategorized` with a best guess and Confirm button. Details: Session 2026-12-16 (AI provider; Uncategorized).
 - Status, expiry & archive (FR-4): `status` (`active`, `completed`, `expired`, `redundant`) applies to all artifacts. Auto-expiry uses a Supabase Postgres RPC checking `deadline < now` (no AI, no live URL re-scraping). Inactive artifacts are hidden on all active pages and shown in a separate Archive view (no permanent delete in MVP; restore added 2026-12-18 via Make Active, see that session).
 - Notifications: push/email reminders are out of scope for MVP.
 
@@ -126,15 +126,15 @@ An "action inbox" with three jobs:
 **Uncategorized: best guess or error (FR-5)**
 - Prompt now always asks for the closest user-defined topic, with `confidence` expressing certainty (use "Uncategorized" only when no topic is plausible). Previously low-confidence guesses were silently discarded, so social links just sat in Uncategorized with no explanation.
 - New column `artifacts.suggested_topic_id` (migration `20261216120000_artifact_suggested_topic.sql`, FK `on delete set null`, RLS insert/update ownership checks extended). Rules: medium/high confidence → file under topic; low → `Uncategorized` + suggestion; no match → `Uncategorized`, no suggestion. Retrying clears the old suggestion; choosing a topic by hand in the edit modal clears it.
-- Uncategorized cards always show one banner: blue "Best guess: <topic>" + **Confirm** (moves it to that topic); red "AI unable to parse link" + Retry; yellow "AI couldn't guess a topic" + Retry; yellow "Rate limit reached" + Retry. Sort order in Uncategorized: best guesses first, still-processing next, errors last.
+- Uncategorized cards always show one banner: blue "Best guess: <topic>" + **Confirm** (moves it to that topic); red "AI unable to parse link" + Retry; yellow "AI couldn't guess a topic" + Retry; yellow "Rate limit reached" + Retry. Sort order in Uncategorized: best guesses first, still-processing next, errors last. (Button styles in these banners were changed on 2026-12-18: each button matches its banner's color.)
 
 **Navigation & header UI**
 - Bottom bar (fixed, safe-area aware): left = icon-only back arrow to the inbox topic list (hidden when already on it; also clears search); centre = active item count (all screens); right = menu (opens upward). Per-view "Back to capture" buttons and the "All topics" link were removed. Tapping the logo/title goes to Capture.
 - Header: logo, "Inbox/Outbox" title and email stay. Search starts as an icon at the right; on hover or click it widens leftward (0.3 s ease-out) until 12 px from the logo, while the title and email fade out over the same 0.3 s ease-out (they must stay in sync; without the fade, email descenders peek under the box's rounded corner). Stays open while focused or non-empty; Esc clears.
-- Search: every typed word must appear in title, action item, note, URL or topic name; results replace the current screen; active items first, then newest; archived items show a status badge and no actions.
+- Search: every typed word must appear in title, action item, note, URL or topic name; results replace the current screen; active items first, then newest; archived items show a status chip and a Make Active button (see Session 2026-12-18).
 
 **Workflow notes**
-- Deploy order when there is a migration: `supabase db push --remote --yes` → `supabase functions deploy process-artifact --yes` → `git push origin main` (Vercel deploys the frontend). Deploying the function before the migration would break every save.
+- Deploy steps: `supabase db push --remote --yes` (migrations) → `supabase functions deploy process-artifact --yes` → `git push origin main` (Vercel deploys the frontend). Run the migration first whenever the function or app writes a new column; otherwise the order doesn't matter.
 - Local `npm run dev` uses `.env.local`, which points at the **production** Supabase project; a fully local stack needs Docker (`supabase start`), which is not installed. `.claude/launch.json` is a local preview helper and is not committed.
 - Known minor gaps: menus inside `<main>` (e.g. Wikipedia's language list) still reach the AI; Facebook/TikTok topics rely on Tavily or the user's note.
 
